@@ -6,7 +6,7 @@
 <meta name="description" content="Turn a few measurements into a labelled 3D model, and a sheet someone can build from. Everything stays on your device.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22gf%22%20x1=%220.22%22%20y1=%220%22%20x2=%220.72%22%20y2=%221%22%3E%3Cstop%20stop-color=%22%23183A3C%22/%3E%3Cstop%20offset=%220.55%22%20stop-color=%22%23102E31%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%230B2327%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d=%22M512%20100H422C306%20100%20247%20100%20191%20141C118%20194%20100%20250%20100%20422V602C100%20774%20118%20830%20191%20883C247%20924%20306%20924%20422%20924H602C718%20924%20777%20924%20833%20883C906%20830%20924%20774%20924%20602V422C924%20250%20906%20194%20833%20141C777%20100%20718%20100%20602%20100Z%22%20fill=%22url(%23gf)%22/%3E%3Cmask%20id=%22f%22%20maskUnits=%22userSpaceOnUse%22%20x=%220%22%20y=%220%22%20width=%221024%22%20height=%221024%22%3E%3Crect%20width=%221024%22%20height=%221024%22%20fill=%22%23fff%22/%3E%3Cg%20stroke=%22%23000%22%20stroke-width=%2234%22%20stroke-linecap=%22round%22%20fill=%22none%22%3E%3Cpath%20d=%22M512%20512V204%22/%3E%3Cpath%20d=%22M512%20512L246%20666%22/%3E%3Cpath%20d=%22M512%20512L778%20666%22/%3E%3C/g%3E%3Ccircle%20cx=%22512%22%20cy=%22512%22%20r=%2296%22%20fill=%22%23000%22/%3E%3C/mask%3E%0A%3Cg%20mask=%22url(%23f)%22%20fill=%22%23F9F3E9%22%3E%3Cpath%20d=%22M512%20204L778%20358V666L512%20820L246%20666V358Z%22/%3E%3C/g%3E%3Ccircle%20cx=%22512%22%20cy=%22512%22%20r=%2262%22%20fill=%22%23F2A93B%22/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./importers.js":"./importers.js?v=b0a37f95","./objects.js":"./objects.js?v=a5b9af09","./survey.js":"./survey.js?v=49ebadd5","./laser.js":"./laser.js?v=91952f5f","./calibrate.js":"./calibrate.js?v=043393e6","./registration.js":"./registration.js?v=cc0de23e","./history.js":"./history.js?v=6748d95c","./triangulate.js":"./triangulate.js?v=f844764b","./store.js":"./store.js?v=e7471a89","./merge.js":"./merge.js?v=454c72f2"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./importers.js":"./importers.js?v=b0a37f95","./objects.js":"./objects.js?v=a5b9af09","./survey.js":"./survey.js?v=49ebadd5","./laser.js":"./laser.js?v=91952f5f","./calibrate.js":"./calibrate.js?v=043393e6","./registration.js":"./registration.js?v=cc0de23e","./history.js":"./history.js?v=6748d95c","./triangulate.js":"./triangulate.js?v=f844764b","./matrix.js":"./matrix.js?v=3365ce50","./store.js":"./store.js?v=e7471a89","./merge.js":"./merge.js?v=454c72f2"}}</script>
 <link rel="stylesheet" href="./app.css?v=95aaae67">
 </head>
 <body>
@@ -414,6 +414,7 @@ import {fitWall,fitFacing,combine,suspect} from './calibrate.js';
 import {identityPose,rotation,movePoint,register} from './registration.js';
 import {makeHistory} from './history.js';
 import {heightTris,alphaTris} from './triangulate.js';
+import {sub3,dot3,len3,crs3,xrow,zeros,mv,dotv,quad,mm,inv,chol,eig3,Gmat} from './matrix.js';
 import {library,newId,hasData,contentOf,cleanProject,oldId,packProject,readProject,readAll} from './store.js';
 import {FACTOR,scaleMeasurements,scaleScanMeta,mergeProject,refine,combineClouds} from './merge.js';
 
@@ -2459,8 +2460,6 @@ const NOISE=()=>Math.max(0.1,+$('vsig').value||3)/FACTOR[S.unit];     // reading
 const TAU=()=>Math.max(0.1,+$('vtau').value||1)/100;
 const sigPair=(d,pl)=>Math.hypot(NOISE()*(pl?0.7:1),0.0003*d);   // a wall-to-wall reading has no 'aiming at the same spot' error on the model side
 const dP=i=>[cloud.fpos[3*i],cloud.fpos[3*i+1],cloud.fpos[3*i+2]];
-const sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len3=a=>Math.hypot(a[0],a[1],a[2]);
-const crs3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 // an "endpoint" of a reading is either the index of a scan point or a raw [x,y,z] (a corner, or a spot on a wall)
 const epRaw=e=>typeof e==='number'?[cloud.raw.pos[3*e],cloud.raw.pos[3*e+1],cloud.raw.pos[3*e+2]]:e;
 function rawToLocal(r){const xf=cloud.xf;let [x,y,z]=r;
@@ -2471,33 +2470,6 @@ const epDisp=e=>typeof e==='number'?dP(e):rawToDisp(e);
 const rawVec=(a,b)=>sub3(epRaw(b),epRaw(a));
 const rawLen=(a,b)=>len3(rawVec(a,b));
 const pkey=(a,b)=>{const k=e=>typeof e==='number'?String(e):e.map(v=>Math.round(v*1e4)/1e4).join(',');const x=k(a),y=k(b);return x<y?x+'|'+y:y+'|'+x};
-const xrow=u=>[u[0]*u[0],u[1]*u[1],u[2]*u[2],2*u[0]*u[1],2*u[0]*u[2],2*u[1]*u[2]];
-const zeros=n=>Array.from({length:n},()=>new Array(n).fill(0));
-const mv=(A,x)=>A.map(r=>r.reduce((s,v,i)=>s+v*x[i],0));
-const dotv=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
-const quad=(A,x)=>dotv(x,mv(A,x));
-const mm=(A,B)=>A.map(r=>B[0].map((_,j)=>r.reduce((s,v,k)=>s+v*B[k][j],0)));
-function inv(A){const n=A.length,M=A.map((r,i)=>[...r,...Array.from({length:n},(_,j)=>+(i===j))]);
-  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];
-    const d=M[c][c]||1e-300;for(let j=0;j<2*n;j++)M[c][j]/=d;
-    for(let r=0;r<n;r++)if(r!==c){const f=M[r][c];if(f)for(let j=0;j<2*n;j++)M[r][j]-=f*M[c][j]}}
-  return M.map(r=>r.slice(n))}
-function chol(A){const n=A.length,L=zeros(n);for(let i=0;i<n;i++)for(let j=0;j<=i;j++){let s=A[i][j];for(let k=0;k<j;k++)s-=L[i][k]*L[j][k];L[i][j]=i===j?Math.sqrt(Math.max(s,1e-18)):s/L[j][j]}return L}
-function eig3(A){
-  const V=[[1,0,0],[0,1,0],[0,0,1]];A=A.map(r=>r.slice());
-  for(let sw=0;sw<40;sw++){
-    if(A[0][1]**2+A[0][2]**2+A[1][2]**2<1e-24*(Math.abs(A[0][0])+Math.abs(A[1][1])+Math.abs(A[2][2])+1e-300)**2)break;
-    for(const [p,q] of [[0,1],[0,2],[1,2]]){
-      if(Math.abs(A[p][q])<1e-300)continue;
-      const th=(A[q][q]-A[p][p])/(2*A[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
-      for(let k=0;k<3;k++){const a=A[k][p],b=A[k][q];A[k][p]=c*a-s*b;A[k][q]=s*a+c*b}
-      for(let k=0;k<3;k++){const a=A[p][k],b=A[q][k];A[p][k]=c*a-s*b;A[q][k]=s*a+c*b}
-      for(let k=0;k<3;k++){const a=V[k][p],b=V[k][q];V[k][p]=c*a-s*b;V[k][q]=s*a+c*b}
-    }
-  }
-  return [0,1,2].map(i=>({val:A[i][i],vec:[V[0][i],V[1][i],V[2][i]]})).sort((x,y)=>y.val-x.val);
-}
-const Gmat=th=>[[th[0],th[3],th[4]],[th[3],th[1],th[5]],[th[4],th[5],th[2]]];
 const DIRS=(()=>{const n=300,o=[],ga=Math.PI*(3-Math.sqrt(5));for(let i=0;i<n;i++){const z=1-2*(i+.5)/n,r=Math.sqrt(1-z*z);o.push([r*Math.cos(ga*i),r*Math.sin(ga*i),z])}return o})();
 const DX=DIRS.map(xrow);
 function vReset(){vs={pairs:[],skip:new Set(),cur:null,pick:0,pickA:null,n:0,cache:null};if(cloud){cloud.M=null;for(const k of ['_rp','_pl','_ptol','_occ','_corners','_pp','_feat','_featMap'])delete cloud[k]}}
