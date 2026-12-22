@@ -194,7 +194,7 @@ The **Objects** tab puts 3D models (furniture, machines, a kitchen) in the same 
 - The shape itself and single parts of a model cannot be edited. A figure with a skeleton is frozen in the pose of the file.
 
 ## Code
-`index.html` is the app, `app.css` its styles, `store.js` the project library and file format, `merge.js` merging and scan fitting, `registration.js` alignment from matches, `survey.js` station geometry, `laser.js` the laser messages, `objects.js` placing 3D objects, `calibrate.js` the tripod calibration, `history.js` undo and redo, `importers.js` file formats, `field.html` the phone page.
+`index.html` is the app, `app.css` its styles, `store.js` the project library and file format, `merge.js` merging and scan fitting, `registration.js` alignment from matches, `survey.js` station geometry, `laser.js` the laser messages, `objects.js` placing 3D objects, `calibrate.js` the tripod calibration, `history.js` undo and redo, `triangulate.js` surfaces between points, `importers.js` file formats, `field.html` the phone page.
 
 ## Regression tests
 
