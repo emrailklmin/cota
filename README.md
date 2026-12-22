@@ -3,7 +3,7 @@
 <p align="center">Turn a few measurements into a labelled 3D model, and a sheet someone can build from.</p>
 <p align="center"><b><a href="https://emrailklmin.github.io/cota/">Open Cota in your browser</a></b> &nbsp;·&nbsp; <b><a href="https://github.com/emrailklmin/cota/releases/latest">Download for Mac</a></b> &nbsp;·&nbsp; <a href="GUIDE.md">Guide</a></p>
 
-![Cota with a measured shed, a table and a chair](docs/cota.png)
+![Cota with a measured shed and a table](docs/cota.png)
 
 - **Measure your way:** type coordinates, use only tape distances, or read a Bosch GLM / PLR laser over Bluetooth and let Cota work out the positions.
 - **Bring in the rest:** point clouds and CAD (PLY, XYZ, LAS, STL, OBJ, DXF, STEP…) and 3D objects such as furniture, matched to your measured points.
