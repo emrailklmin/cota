@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="t"><title id="t">Cota</title>
+  <defs>
+    <linearGradient id="ink" x1="0.22" y1="0" x2="0.72" y2="1"><stop stop-color="#183A3C"/><stop offset="0.55" stop-color="#102E31"/><stop offset="1" stop-color="#0B2327"/></linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#FFFDF3" stop-opacity="0.25"/><stop offset="0.42" stop-color="#FFFDF3" stop-opacity="0.025"/><stop offset="1" stop-color="#061414" stop-opacity="0.33"/></linearGradient>
+    <path id="tile" d="M512 100H422C306 100 247 100 191 141C118 194 100 250 100 422V602C100 774 118 830 191 883C247 924 306 924 422 924H602C718 924 777 924 833 883C906 830 924 774 924 602V422C924 250 906 194 833 141C777 100 718 100 602 100Z"/>
+    <mask id="seams" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>
+      <g stroke="#000" stroke-width="24" stroke-linecap="round" fill="none"><path d="M512 512V204"/><path d="M512 512L246 666"/><path d="M512 512L778 666"/></g><circle cx="512" cy="512" r="78" fill="#000"/></mask>
+  </defs>
+  <use href="#tile" fill="#121B1E" opacity="0.11" transform="translate(0 10)"/>
+  <use href="#tile" fill="url(#ink)"/>
+  <use href="#tile" fill="none" stroke="url(#rim)" stroke-width="5"/>
+  <g mask="url(#seams)" fill="#F9F3E9"><path d="M512 204L778 358V666L512 820L246 666V358Z"/></g>
+    <circle cx="512" cy="512" r="46" fill="#F2A93B"/>
+</svg>

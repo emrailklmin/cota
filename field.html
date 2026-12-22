@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cota · Field entry</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22gf%22%20x1=%220.22%22%20y1=%220%22%20x2=%220.72%22%20y2=%221%22%3E%3Cstop%20stop-color=%22%23183A3C%22/%3E%3Cstop%20offset=%220.55%22%20stop-color=%22%23102E31%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%230B2327%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d=%22M512%20100H422C306%20100%20247%20100%20191%20141C118%20194%20100%20250%20100%20422V602C100%20774%20118%20830%20191%20883C247%20924%20306%20924%20422%20924H602C718%20924%20777%20924%20833%20883C906%20830%20924%20774%20924%20602V422C924%20250%20906%20194%20833%20141C777%20100%20718%20100%20602%20100Z%22%20fill=%22url(%23gf)%22/%3E%3Cmask%20id=%22f%22%20maskUnits=%22userSpaceOnUse%22%20x=%220%22%20y=%220%22%20width=%221024%22%20height=%221024%22%3E%3Crect%20width=%221024%22%20height=%221024%22%20fill=%22%23fff%22/%3E%3Cg%20stroke=%22%23000%22%20stroke-width=%2234%22%20stroke-linecap=%22round%22%20fill=%22none%22%3E%3Cpath%20d=%22M512%20512V204%22/%3E%3Cpath%20d=%22M512%20512L246%20666%22/%3E%3Cpath%20d=%22M512%20512L778%20666%22/%3E%3C/g%3E%3Ccircle%20cx=%22512%22%20cy=%22512%22%20r=%2296%22%20fill=%22%23000%22/%3E%3C/mask%3E%0A%3Cg%20mask=%22url(%23f)%22%20fill=%22%23F9F3E9%22%3E%3Cpath%20d=%22M512%20204L778%20358V666L512%20820L246%20666V358Z%22/%3E%3C/g%3E%3Ccircle%20cx=%22512%22%20cy=%22512%22%20r=%2262%22%20fill=%22%23F2A93B%22/%3E%3C/svg%3E">
+<meta name="claude:search" content="A phone-friendly survey sheet for logging heights. You type a stick or laser reading for each point on a walking grid, and it shows the points as a colour-coded height map with the lowest, highest and range. Also known as a floor or ground level survey, site levels, or spot heights. Exports the points as a CSV.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102e31">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#102e31;--panel:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--acc:#1f5c60;--ok:#16a34a;--bad:#dc2626;--safe:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#f1f5f9;color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+body{display:flex;flex-direction:column;overscroll-behavior:none}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--bg);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;padding-top:max(10px,env(safe-area-inset-top))}
+header b{font-size:16px}
+header .stat{margin-left:auto;font-size:12px;color:#cbd5e1;text-align:right;line-height:1.25}
+header button{background:#1c4044;border:0;color:#fff;border-radius:8px;width:38px;height:38px;font-size:18px}
+main{flex:1;overflow:auto;padding:12px 12px 150px}
+.tab{display:none}.tab.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);padding-bottom:var(--safe);z-index:5}
+nav button{flex:1;border:0;background:none;color:#94a3b8;padding:12px 0;font-weight:600;font-size:14px}
+nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--acc)}
+.card{background:var(--panel);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.card h4{margin:0 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;margin:6px 0}
+.f{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.f>span{font-size:12px;color:var(--mut);font-weight:600}
+input[type=number],input[type=text],select{width:100%;padding:11px 10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:17px;font-variant-numeric:tabular-nums}
+input:focus,select:focus{outline:0;border-color:var(--acc)}
+#z{font-size:34px;font-weight:700;padding:14px 12px;text-align:center;border-width:2px}
+.seg{display:flex;background:#e2e8f0;border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;padding:9px 4px;border-radius:8px;font-weight:600;font-size:13px;color:#475569}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.btn{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;font-weight:600;font-size:15px}
+.btn.sm{padding:8px 10px;font-size:13px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.bad{color:var(--bad)}
+.btn:active{transform:scale(.98)}
+label.chk{display:flex;align-items:center;gap:8px;font-size:14px}
+label.chk input{width:20px;height:20px}
+#addbar{position:fixed;left:0;right:0;bottom:calc(46px + var(--safe));padding:8px 12px;background:linear-gradient(transparent,#f1f5f9 30%);z-index:4;display:flex;gap:8px}
+#add{flex:1;height:58px;border:0;border-radius:14px;background:var(--ok);color:#fff;font-size:20px;font-weight:700;box-shadow:0 4px 12px rgba(22,163,74,.4)}
+#add:active{transform:scale(.98)}
+#undo{width:78px;height:58px;border:0;border-radius:14px;background:#fff;font-weight:700;color:var(--bad);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.last{display:flex;justify-content:space-between;padding:7px 2px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;font-size:15px}
+.last:first-of-type{border-top:0}
+.last i{font-style:normal;color:var(--mut)}
+#neg.on{background:#dc2626;border-color:#dc2626;color:#fff}
+canvas{width:100%;border-radius:12px;background:#fff;touch-action:manipulation;display:block}
+#leg{height:10px;border-radius:5px;margin:8px 0 2px}
+#legt{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:11px;color:var(--mut);text-align:right;padding:4px;text-transform:uppercase}
+th:first-child{text-align:left}
+td{padding:2px;border-top:1px solid var(--line)}
+td input{padding:8px 4px;font-size:15px;text-align:right;border-width:1px}
+td:first-child{font-weight:700;padding-left:4px}
+td button{border:0;background:none;color:var(--bad);font-size:20px;padding:6px 8px}
+dialog{border:0;border-radius:16px;padding:16px;width:min(420px,94vw);max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgba(15,23,42,.5)}
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:8px 14px;border-radius:20px;font-size:14px;opacity:0;transition:.2s;z-index:20;pointer-events:none}
+.toast.on{opacity:1}
+.hint{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" style="width:26px;height:26px;flex:none" viewBox="0 0 1024 1024" aria-hidden="true"><defs><linearGradient id="cg" x1="0.22" y1="0" x2="0.72" y2="1"><stop stop-color="#183A3C"/><stop offset="0.55" stop-color="#102E31"/><stop offset="1" stop-color="#0B2327"/></linearGradient></defs><path d="M512 100H422C306 100 247 100 191 141C118 194 100 250 100 422V602C100 774 118 830 191 883C247 924 306 924 422 924H602C718 924 777 924 833 883C906 830 924 774 924 602V422C924 250 906 194 833 141C777 100 718 100 602 100Z" fill="url(#cg)"/><mask id="cm" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/><g stroke="#000" stroke-width="34" stroke-linecap="round" fill="none"><path d="M512 512V204"/><path d="M512 512L246 666"/><path d="M512 512L778 666"/></g><circle cx="512" cy="512" r="96" fill="#000"/></mask>
+<g mask="url(#cm)" fill="#F9F3E9"><path d="M512 204L778 358V666L512 820L246 666V358Z"/></g><circle cx="512" cy="512" r="62" fill="#F2A93B"/></svg><b>Cota</b><span style="color:#9fb4b6;font-size:13px">Field</span>
+  <div class="stat" id="stat">0 points</div>
+  <button id="menu" aria-label="Menu">☰</button>
+</header>
+
+<main>
+  <section class="tab on" id="t-enter">
+    <div class="card">
+      <h4>Height (Z) <span class="hint" style="text-transform:none;letter-spacing:0" id="zu"></span></h4>
+      <div class="row" style="margin-top:0"><button class="btn" id="neg" aria-label="Toggle minus sign" style="width:64px;height:68px;font-size:28px;padding:0">±</button><input id="z" type="number" inputmode="decimal" step="any" placeholder="0" enterkeyhint="done"></div>
+      <div class="seg" id="zmode" style="margin-top:8px"><button data-z="direct" class="on">Direct</button><button data-z="below">Ref − reading</button><button data-z="above">Ref + reading</button></div>
+      <div class="row" id="refrow" style="display:none"><label class="f"><span>Reference (laser line height)</span><input id="ref" type="number" inputmode="decimal" step="any"></label></div>
+      <div class="hint" id="zhelp">Type the height and press Add.</div>
+    </div>
+    <div class="card">
+      <h4>Position <span class="hint" style="text-transform:none;letter-spacing:0" id="xyu"></span></h4>
+      <div class="seg" id="mode"><button data-m="grid" class="on">Grid walk</button><button data-m="free">Free</button></div>
+      <div class="row"><label class="f"><span>X</span><input id="x" type="number" inputmode="decimal" step="any"></label>
+        <label class="f"><span>Y</span><input id="y" type="number" inputmode="decimal" step="any"></label></div>
+      <div id="gridopts">
+        <div class="row"><label class="f"><span>Step X</span><input id="sx" type="number" inputmode="decimal" step="any"></label>
+          <label class="f"><span>Step Y (next row)</span><input id="sy" type="number" inputmode="decimal" step="any"></label></div>
+        <div class="row"><label class="chk"><input type="checkbox" id="snake"> Snake rows</label><button class="btn sm" id="nextrow" style="margin-left:auto">Next row ↵</button></div>
+      </div>
+    </div>
+    <div class="card"><h4>Last points</h4><div id="last"></div></div>
+  </section>
+
+  <section class="tab" id="t-map">
+    <div class="card">
+      <canvas id="map"></canvas>
+      <div id="leg"></div><div id="legt"><span id="lmin"></span><span id="lmax"></span></div>
+      <div class="row" style="margin-top:8px"><label class="chk"><input type="checkbox" id="vals" checked> Show Z values</label>
+        <span class="hint" style="margin-left:auto">Tap map = move cursor</span></div>
+    </div>
+    <div class="card"><h4>Surface</h4><div id="info" class="hint"></div></div>
+  </section>
+
+  <section class="tab" id="t-list">
+    <div class="card"><table id="tbl"><thead><tr><th>#</th><th>X</th><th>Y</th><th>Z</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<div id="addbar"><button id="undo">Undo</button><button id="add">Add point</button></div>
+<nav><button data-t="enter" class="on">Enter</button><button data-t="map">Map</button><button data-t="list">List</button></nav>
+<div class="toast" id="toast"></div>
+
+<dialog id="dlg">
+  <h3 style="margin-top:0">Settings &amp; share</h3>
+  <div class="row"><label class="f"><span>Project title</span><input id="title" type="text"></label></div>
+  <div class="row"><label class="f"><span>X, Y entered in</span><select id="xyU2"><option>cm</option><option>mm</option><option>m</option></select></label>
+    <label class="f"><span>Z entered in</span><select id="zU2"><option>mm</option><option>cm</option><option>m</option></select></label></div>
+  <div class="row"><label class="f"><span>Stored in</span><select id="pu"><option>mm</option><option>cm</option><option>m</option></select></label>
+    <label class="f"><span>Group (surface)</span><select id="grp"></select></label></div>
+  <div class="row"><button class="btn sm" id="newg">+ New surface group</button></div>
+  <h4 style="margin:14px 0 6px" class="hint">SHARE</h4>
+  <div class="row"><button class="btn p" id="share" style="flex:1">Share / save CSV</button><button class="btn" id="copy">Copy CSV</button></div>
+  <div class="row"><button class="btn" id="json" style="flex:1">Save project file (.json)</button></div>
+  <div class="row"><button class="btn" id="full" style="flex:1">Open full 3D app</button></div>
+  <p class="hint">The project .json opens in the full app under Projects ▸ Open file. Data is also stored in this browser and is shared with the full app when both are opened from the same address.</p>
+  <div class="row"><button class="btn bad" id="clear">Delete all points</button><button class="btn" id="close" style="margin-left:auto">Done</button></div>
+</dialog>
+
+<dialog id="ask"><form method="dialog"><p id="askmsg" style="margin-top:0;font-size:17px"></p><div class="row"><button class="btn" value="no">Cancel</button><button class="btn bad" value="yes" style="margin-left:auto">Delete</button></div></form></dialog>
+<dialog id="tdlg"><h3 id="tt" style="margin-top:0"></h3><p class="hint">Select all, copy, and paste it into a note, email or message.</p><textarea id="tarea" style="width:100%;height:42vh;font:13px/1.3 ui-monospace,monospace;border:1.5px solid var(--line);border-radius:10px;padding:8px" readonly></textarea><div class="row"><button class="btn p" id="tcopy">Copy</button><button class="btn" id="tclose" style="margin-left:auto">Close</button></div></dialog>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const KEY='measure3d.v1',FK='measure3d.field';
+const FACTOR={mm:1,cm:10,m:1000,in:25.4,ft:304.8};
+const PAL=['#2a7f84','#e11d48','#16a34a','#d97706','#7c3aed','#0891b2'];
+const newGroup=(id,name,surface)=>({id,name,color:PAL[(id-1)%PAL.length],visible:true,surface:surface||'heightmap',alpha:1});
+const blank=()=>({title:'',by:'',for:'',notes:'',unit:'mm',points:[],edges:[],faces:[],groups:[newGroup(1,'Surface')],active:1,dists:[]});
+
+/* ---- state ---- */
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch{S=null}
+if(!S||!S.groups||!S.groups.length||!Array.isArray(S.points)){S=Object.assign(blank(),S&&Array.isArray(S.points)?{points:S.points,title:S.title||'',unit:S.unit||'mm'}:{})}
+S.groups=S.groups&&S.groups.length?S.groups:[newGroup(1,'Surface')];
+S.points.forEach(p=>{if(!S.groups.find(g=>g.id===p.g))p.g=S.groups[0].id});
+if(!S.groups.find(g=>g.id===S.active))S.active=S.groups[0].id;
+S.dists=S.dists||[];S.edges=S.edges||[];S.faces=S.faces||[];
+let F={xyU:'cm',zU:'mm',mode:'grid',zmode:'direct',ref:0,x:0,y:0,x0:0,sx:50,sy:50,snake:false};
+try{Object.assign(F,JSON.parse(localStorage.getItem(FK)||'{}'))}catch{}
+let hist=[];
+if(!S.id)S.id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+const save=()=>{S.updated=Date.now();try{localStorage.setItem('cota.current',S.id);sessionStorage.setItem('cota.current',S.id);localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(FK,JSON.stringify(F))}catch(e){}};
+const toU=(v,u)=>+(v*FACTOR[u]/FACTOR[S.unit]).toFixed(3);
+const fromU=(v,u)=>v*FACTOR[S.unit]/FACTOR[u];
+const nid=()=>Math.max(0,...S.points.map(p=>p.id))+1;
+const act=()=>S.groups.find(g=>g.id===S.active);
+const dp=()=>({mm:0,cm:1,m:3})[S.unit]??1;
+const fz=v=>(+v).toFixed(dp());
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1400)}
+
+/* ---- 2D Delaunay (same routine as the full app) ---- */
+function delaunay2(P){
+  const n=P.length;if(n<3)return [];
+  let x0=1/0,x1=-1/0,y0=1/0,y1=-1/0;P.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+  const dm=Math.max(x1-x0,y1-y0)||1,mx=(x0+x1)/2,my=(y0+y1)/2;let sd=99;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647-.5;
+  const Q=P.map(([x,y])=>[x+rn()*dm*1e-6,y+rn()*dm*1e-6]);
+  Q.push([mx-1000*dm,my-dm],[mx,my+1000*dm],[mx+1000*dm,my-dm]);
+  const mkT=(a,b,c)=>{const [ax,ay]=Q[a],[bx,by]=Q[b],[cx,cy]=Q[c],d=2*(ax*(by-cy)+bx*(cy-ay)+cx*(ay-by));if(!d)return null;
+    const ux=((ax*ax+ay*ay)*(by-cy)+(bx*bx+by*by)*(cy-ay)+(cx*cx+cy*cy)*(ay-by))/d,uy=((ax*ax+ay*ay)*(cx-bx)+(bx*bx+by*by)*(ax-cx)+(cx*cx+cy*cy)*(bx-ax))/d;
+    return {v:[a,b,c],x:ux,y:uy,r2:(ax-ux)**2+(ay-uy)**2}};
+  let T=[mkT(n,n+1,n+2)];
+  for(let i=0;i<n;i++){
+    const [px,py]=Q[i],bad=[],keep=[];
+    for(const t of T)((px-t.x)**2+(py-t.y)**2<t.r2?bad:keep).push(t);
+    const cnt=new Map();
+    for(const t of bad){const [a,b,c]=t.v;for(const e of [[a,b],[b,c],[c,a]]){const k=e[0]<e[1]?e[0]+','+e[1]:e[1]+','+e[0];const q=cnt.get(k);q?q.n++:cnt.set(k,{e,n:1})}}
+    T=keep;for(const {e,n:m} of cnt.values())if(m===1){const t=mkT(e[0],e[1],i);if(t)T.push(t)}
+  }
+  return T.filter(t=>t.v.every(i=>i<n)).map(t=>t.v);
+}
+const VIR=['#440154','#3b528b','#21918c','#5ec962','#fde725'].map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+function ramp(t){t=Math.min(1,Math.max(0,t))*4;const j=Math.min(3,Math.floor(t)),u=t-j,a=VIR[j],b=VIR[j+1];return `rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*u)).join(',')})`}
+
+/* ---- adding points ---- */
+let neg=false;
+function setNeg(v){neg=v;$('neg').classList.toggle('on',neg);$('neg').textContent=neg?'−':'±'}
+function add(){
+  let raw=parseFloat($('z').value);
+  if(isNaN(raw)){toast('Enter a height first');$('z').focus();return}
+  if(neg){raw=-raw;setNeg(false)}
+  let z=F.zmode==='below'?F.ref-raw:F.zmode==='above'?F.ref+raw:raw;
+  const p={id:nid(),g:S.active,label:String(S.points.length+1),x:toU(F.x,F.xyU),y:toU(F.y,F.xyU),z:toU(z,F.zU)};
+  S.points.push(p);hist.push({x:F.x,y:F.y,sx:F.sx,id:p.id});
+  if(F.mode==='grid')F.x=+(F.x+F.sx).toFixed(6);
+  $('z').value='';save();render();
+  if(navigator.vibrate)navigator.vibrate(15);
+  toast(`#${p.label} saved  Z ${fz(p.z)} ${S.unit}`);
+  $('z').focus();
+}
+function undo(){
+  const p=S.points[S.points.length-1];if(!p){return}
+  S.points.pop();const h=hist.pop();
+  if(h&&h.id===p.id){F.x=h.x;F.y=h.y;F.sx=h.sx}
+  save();render();toast('Removed #'+p.label);
+}
+function nextRow(){
+  if(F.snake){F.x=+(F.x-F.sx).toFixed(6);F.sx=-F.sx}else F.x=F.x0;
+  F.y=+(F.y+F.sy).toFixed(6);save();render();$('z').focus();
+}
+
+/* ---- rendering ---- */
+function render(){
+  $('x').value=F.x;$('y').value=F.y;$('sx').value=F.sx;$('sy').value=F.sy;$('snake').checked=F.snake;
+  $('xyu').textContent='('+F.xyU+')';$('zu').textContent='('+F.zU+')';
+  $('gridopts').style.display=F.mode==='grid'?'':'none';
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===F.mode));
+  document.querySelectorAll('#zmode button').forEach(b=>b.classList.toggle('on',b.dataset.z===F.zmode));
+  $('refrow').style.display=F.zmode==='direct'?'none':'';$('ref').value=F.ref;
+  $('zhelp').textContent=F.zmode==='direct'?'Type the height and press Add.':
+    F.zmode==='below'?`Z = reference − reading. Type the stick reading (distance below the laser line, ${F.zU}).`:`Z = reference + reading (point is above the reference, ${F.zU}).`;
+  const pts=S.points,zs=pts.map(p=>p.z);
+  $('stat').innerHTML=pts.length?`${pts.length} point${pts.length>1?'s':''}<br>Z ${fz(Math.min(...zs))} … ${fz(Math.max(...zs))} ${S.unit}`:'0 points';
+  $('last').innerHTML=pts.slice(-4).reverse().map(p=>`<div class="last"><span><b>#${p.label}</b> <i>${fromU(p.x,F.xyU).toFixed(0)}, ${fromU(p.y,F.xyU).toFixed(0)} ${F.xyU}</i></span><b>${fz(p.z)} ${S.unit}</b></div>`).join('')||'<div class="hint">Nothing yet.</div>';
+  const tb=$('tbl').tBodies[0];tb.innerHTML='';
+  for(const p of pts){const tr=tb.insertRow();tr.insertCell().textContent=p.label;
+    for(const k of ['x','y','z']){const i=document.createElement('input');i.type='number';i.step='any';i.inputMode='decimal';i.value=p[k];i.onchange=()=>{p[k]=parseFloat(i.value)||0;save();drawMap();render()};tr.insertCell().append(i)}
+    const b=document.createElement('button');b.textContent='×';b.onclick=()=>{S.points=S.points.filter(q=>q!==p);save();render()};tr.insertCell().append(b)}
+  drawMap();
+}
+let tris=[];
+function drawMap(){
+  const cv=$('map'),dpr=window.devicePixelRatio||1,W=cv.clientWidth||340,H=Math.round(Math.min(W*0.95,window.innerHeight*0.55));
+  if(!W)return;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';
+  const c=cv.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,W,H);
+  const pts=S.points,cx=fromU2(F.x),cy=fromU2(F.y);
+  function fromU2(v){return toU(v,F.xyU)}
+  const xs=pts.map(p=>p.x).concat(cx),ys=pts.map(p=>p.y).concat(cy);
+  let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const pad=28,span=Math.max(x1-x0,y1-y0,1e-9);
+  const sc=Math.min((W-2*pad)/Math.max(x1-x0,span*.2),(H-2*pad)/Math.max(y1-y0,span*.2));
+  const ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;
+  const X=v=>ox+(v-x0)*sc,Y=v=>H-oy-(v-y0)*sc;
+  cv._inv=(px,py)=>[(px-ox)/sc+x0,(H-oy-py)/sc+y0];
+  const zs=pts.map(p=>p.z),zmin=Math.min(...zs),zmax=Math.max(...zs),zr=zmax-zmin||1;
+  tris=pts.length>=3?delaunay2(pts.map(p=>[p.x,p.y])):[];
+  // drop very long triangles (outline gaps)
+  const L=tris.map(t=>Math.max(...[[0,1],[1,2],[2,0]].map(([i,j])=>Math.hypot(pts[t[i]].x-pts[t[j]].x,pts[t[i]].y-pts[t[j]].y))));
+  const sorted=[...L].sort((a,b)=>a-b),med=sorted[Math.floor(sorted.length/2)]||0;
+  tris.forEach((t,i)=>{if(L[i]>med*4)return;
+    const mz=(pts[t[0]].z+pts[t[1]].z+pts[t[2]].z)/3;
+    c.beginPath();c.moveTo(X(pts[t[0]].x),Y(pts[t[0]].y));c.lineTo(X(pts[t[1]].x),Y(pts[t[1]].y));c.lineTo(X(pts[t[2]].x),Y(pts[t[2]].y));c.closePath();
+    c.fillStyle=ramp((mz-zmin)/zr);c.fill();c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=.6;c.stroke()});
+  c.font='11px -apple-system,system-ui,sans-serif';c.textAlign='center';
+  pts.forEach(p=>{c.beginPath();c.arc(X(p.x),Y(p.y),3.5,0,7);c.fillStyle=ramp((p.z-zmin)/zr);c.fill();c.strokeStyle='#0f172a';c.lineWidth=1;c.stroke();
+    if($('vals').checked&&pts.length<=80){c.fillStyle='#0f172a';c.lineWidth=3;c.strokeStyle='rgba(255,255,255,.85)';c.strokeText(fz(p.z),X(p.x),Y(p.y)-8);c.fillText(fz(p.z),X(p.x),Y(p.y)-8)}});
+  // cursor
+  c.strokeStyle='#dc2626';c.lineWidth=2;c.beginPath();c.moveTo(X(cx)-9,Y(cy));c.lineTo(X(cx)+9,Y(cy));c.moveTo(X(cx),Y(cy)-9);c.lineTo(X(cx),Y(cy)+9);c.stroke();
+  c.fillStyle='#64748b';c.textAlign='left';c.fillText(`X → (${S.unit})`,6,H-8);
+  $('leg').style.background=pts.length?`linear-gradient(90deg,${[0,.25,.5,.75,1].map(ramp).join(',')})`:'#e2e8f0';
+  $('lmin').textContent=pts.length?`${fz(zmin)} ${S.unit}`:'';$('lmax').textContent=pts.length?`${fz(zmax)} ${S.unit}`:'';
+  // info
+  let info='Add 3 or more points to see the surface.';
+  if(pts.length>=3){
+    const mean=zs.reduce((a,b)=>a+b,0)/zs.length;
+    info=`Lowest ${fz(zmin)}, highest ${fz(zmax)}, range <b>${fz(zr)} ${S.unit}</b>. Average ${fz(mean)}. Area covered ≈ ${((Math.max(...pts.map(p=>p.x))-Math.min(...pts.map(p=>p.x)))*(Math.max(...pts.map(p=>p.y))-Math.min(...pts.map(p=>p.y)))*FACTOR[S.unit]**2/1e6).toFixed(2)} m² (bounding box of the points).`;
+  }
+  $('info').innerHTML=info;
+}
+$('map').addEventListener('click',e=>{
+  const cv=$('map');if(!cv._inv)return;const r=cv.getBoundingClientRect();
+  const [mx,my]=cv._inv(e.clientX-r.left,e.clientY-r.top);
+  F.x=+fromU(mx,F.xyU).toFixed(0);F.y=+fromU(my,F.xyU).toFixed(0);F.x0=F.x;F.mode='free';save();render();toast('Cursor moved (free mode)');
+});
+
+/* ---- wiring ---- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='t-'+b.dataset.t));
+  $('addbar').style.display=b.dataset.t==='enter'?'flex':'none';
+  if(b.dataset.t==='map')setTimeout(drawMap,0);
+});
+$('neg').onclick=()=>{setNeg(!neg);$('z').focus()};
+$('add').onclick=add;$('undo').onclick=undo;$('nextrow').onclick=nextRow;
+$('z').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
+$('x').oninput=()=>{F.x=F.x0=parseFloat($('x').value)||0;save();drawMap()};
+$('y').oninput=()=>{F.y=parseFloat($('y').value)||0;save();drawMap()};
+$('sx').onchange=()=>{F.sx=parseFloat($('sx').value)||0;save()};
+$('sy').onchange=()=>{F.sy=parseFloat($('sy').value)||0;save()};
+$('snake').onchange=()=>{F.snake=$('snake').checked;save()};
+$('ref').onchange=()=>{F.ref=parseFloat($('ref').value)||0;save();render()};
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{F.mode=b.dataset.m;save();render()});
+document.querySelectorAll('#zmode button').forEach(b=>b.onclick=()=>{F.zmode=b.dataset.z;save();render();if(F.zmode!=='direct'&&!F.ref)$('ref').focus()});
+$('vals').onchange=drawMap;
+addEventListener('resize',drawMap);
+
+/* ---- in-page dialogs (alert/confirm are blocked in some viewers) ---- */
+function ask(msg){return new Promise(res=>{$('askmsg').textContent=msg;const d=$('ask');d.returnValue='';d.onclose=()=>res(d.returnValue==='yes');d.showModal()})}
+function showText(title,text){$('tt').textContent=title;$('tarea').value=text;$('tdlg').showModal();$('tarea').focus();$('tarea').select()}
+/* ---- settings / share ---- */
+function fillDlg(){
+  $('title').value=S.title||'';$('xyU2').value=F.xyU;$('zU2').value=F.zU;$('pu').value=S.unit;
+  $('grp').innerHTML=S.groups.map(g=>`<option value="${g.id}">${g.name.replace(/</g,'&lt;')}</option>`).join('');$('grp').value=S.active;
+}
+$('menu').onclick=()=>{fillDlg();$('dlg').showModal()};
+$('close').onclick=()=>$('dlg').close();
+$('title').oninput=()=>{S.title=$('title').value;save()};
+$('xyU2').onchange=()=>{F.xyU=$('xyU2').value;save();render()};
+$('zU2').onchange=()=>{F.zU=$('zU2').value;save();render()};
+$('pu').onchange=()=>{const n=$('pu').value,f=FACTOR[S.unit]/FACTOR[n];S.points.forEach(p=>{p.x=+(p.x*f).toFixed(4);p.y=+(p.y*f).toFixed(4);p.z=+(p.z*f).toFixed(4)});S.dists.forEach(d=>d.d=+(d.d*f).toFixed(4));S.unit=n;save();render()};
+$('grp').onchange=()=>{S.active=+$('grp').value;save()};
+$('newg').onclick=()=>{const id=Math.max(...S.groups.map(g=>g.id))+1;S.groups.push(newGroup(id,'Surface '+(S.groups.length+1)));S.active=id;save();fillDlg();toast('New group is active')};
+const csv=()=>`label,x_${S.unit},y_${S.unit},z_${S.unit},group\n`+S.points.map(p=>[p.label,p.x,p.y,p.z,(S.groups.find(g=>g.id===p.g)||S.groups[0]).name.replace(/,/g,' ')].join(',')).join('\n');
+const base=()=>(S.title||'field-survey').replace(/[^\w\- ]+/g,'_');
+async function shareFile(name,text,type){
+  const f=new File([text],name,{type});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e.name==='AbortError')return}
+  try{const d=window.claude&&await window.claude.use('downloads');if(d){await d.save({filename:name,data:text});return}}catch(e){}
+  if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click();return}
+  showText(name,text);
+}
+$('share').onclick=()=>shareFile(base()+'.csv',csv(),'text/csv');
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());toast('CSV copied')}catch{showText('CSV',csv())}};
+$('tcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('tarea').value);toast('Copied')}catch{$('tarea').select();toast('Press and hold, then Copy')}};
+$('tclose').onclick=()=>$('tdlg').close();
+$('json').onclick=()=>shareFile(base()+'.json',JSON.stringify(S,null,1),'application/json');
+$('full').onclick=()=>{save();location.href='./index.html'};
+$('clear').onclick=async()=>{if(await ask('Delete all '+S.points.length+' points?')){S.points=[];S.edges=[];S.faces=[];S.dists=[];hist=[];save();render();$('dlg').close()}};
+
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>{})}catch(e){}
+fetch('./index.html',{method:'HEAD'}).then(r=>{if(!r.ok)$('full').style.display='none'}).catch(()=>{$('full').style.display='none'});
+addEventListener('storage',e=>{if(e.key===KEY)location.reload()});   // changed in the full app: show that
+render();setTimeout(()=>$('z').focus(),50);
+</script>
+</body>
+</html>

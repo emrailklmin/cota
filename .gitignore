@@ -1,0 +1,14 @@
+.DS_Store
+.claude/
+dist/
+# measurements of real places stay on the owner's computer
+output/
+*.cota
+# early icon and name ideas
+brand/build_brand.py
+brand/*.html
+brand/concepts.svg
+brand/names*.svg
+brand/lodra.svg
+brand/pejla.svg
+brand/ytra.svg

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laser test</title>
+<style>
+body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 16px;color:#16181d}
+button{font:inherit;font-weight:600;padding:9px 14px;border:1px solid #1f5c60;border-radius:8px;background:#1f5c60;color:#fff;cursor:pointer;margin:0 6px 6px 0}
+button[disabled]{opacity:.4;cursor:default}button.plain{background:#fff;color:#1f5c60}
+.card{border:1px solid #e2e5ea;border-radius:10px;padding:14px 16px;margin:14px 0}h2{font-size:16px;margin:0 0 6px}
+#now{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}#status{min-height:1.5em}#logbox{max-height:420px;overflow:auto;margin-top:8px}table{border-collapse:collapse;font-size:12.5px;width:100%}td,th{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid #eceef1;vertical-align:top}td:last-child{font-family:ui-monospace,monospace;font-size:11.5px;word-break:break-all;min-width:170px}td:first-child{font-variant-numeric:tabular-nums}.bad{color:#b3261e}pre{background:#f4f5f7;padding:10px;border-radius:8px;overflow:auto;max-height:180px;font-size:12px}
+</style></head><body>
+<h1>What can the laser do?</h1>
+<p>Put the laser on something steady, pointing at a wall 2–5 m away. Use Chrome.</p>
+<button id="connect">Connect laser</button><span id="status" role="status"></span>
+<div class="card"><h2>Test 1: ask again and again</h2>The computer asks for a new reading as soon as the last one arrives, for 20 seconds.<br><button id="poll" disabled>Start test 1</button></div>
+<div class="card"><h2>Test 1 with angle: length, beam and angle, fired by the computer</h2>Choose the <b>triangle with the solid bottom line</b> on the laser. Press Start, then <b>keep tilting the laser slowly</b> up and down. Do not press the laser's own button. It takes up to 30 seconds.<br><button id="pollA" disabled>Start test 1 with angle</button></div>
+<div class="card"><h2>Test 2: distance and angle together</h2>
+<p style="margin:6px 0">On the laser, open the measuring functions and choose <b>indirect length</b>: the triangle with the solid line along the <b>bottom</b>.</p>
+<svg width="330" height="86" viewBox="0 0 330 86" role="img" aria-label="Choose the triangle with a solid bottom line, not the ones with a solid upright line" fill="none" stroke="#16181d" stroke-width="2.5" font-family="inherit">
+<rect x="1.5" y="1.5" width="92" height="82" rx="8" stroke="#1f5c60"/><path d="M26 50H70"/><path d="M26 50L70 14V50" stroke-dasharray="2 5"/>
+<path d="M136 50H180M136 50L180 14" stroke-dasharray="2 5"/><path d="M180 12V50"/><path d="M284 12L252 31L284 50" stroke-dasharray="2 5"/><path d="M284 12V50"/>
+<g fill="#16181d" stroke="none" font-size="12" text-anchor="middle"><text x="47" y="72" font-weight="700">This one</text><text x="158" y="72">not this</text><text x="268" y="72">not this</text></g></svg><br>
+<button id="both" disabled>Start test 2</button></div>
+<div id="now">–</div><div id="result"></div><button class="plain" id="csv" hidden>Download readings (.csv)</button><div class="card"><h2>Control the laser</h2><div id="cmds"></div>
+<form id="own" style="margin-top:6px"><label>Your own command, in hex: <input id="hex" placeholder="55 01 00" autocomplete="off" spellcheck="false" style="font:inherit;font-family:ui-monospace,monospace;padding:7px;width:150px"></label> <button class="plain" disabled>Send</button><br><small>Command number first, then its data. The start byte, length and checksum are added for you.</small></form></div>
+<div class="card"><h2>Everything sent and received</h2>
+<button class="plain" id="pause">Pause</button><button class="plain" id="clear">Clear</button><button class="plain" id="save">Save log (.csv)</button> <span id="count"></span>
+<div id="logbox"><table><thead><tr><th>Time</th><th></th><th>What it means</th><th>Raw bytes</th></tr></thead><tbody id="log"></tbody></table></div></div>
+<details class="card"><summary><b>How to read the messages</b></summary>
+<p><b>You to the laser:</b> <code>C0</code> start, command number, data length, data, checksum.</p>
+<p><b>The laser's answer:</b> status, data length, data, checksum. Status 00 is OK. 04 is unknown command.</p>
+<p><b>Long message</b> (command 55, 16 bytes of data): byte 1 holds the mode and the measuring edge, byte 2 the state (laser on is its last bit), bytes 3–4 a counter, then three decimal numbers of 4 bytes each. In indirect length mode they are length, distance along the beam and angle.</p>
+<p>This follows Bosch's protocol documents (LRF command set 2.5.0), which are in the <a href="https://github.com/PointerEvent/bosch-plr-demo/tree/main/docs">bosch-plr-demo project</a>. Anything not covered is shown as unknown. Chrome only shows the Bluetooth services this page asks for: the measuring service, device information and battery.</p></details>
+<script>
+const $=id=>document.getElementById(id),SVC='00005301-0000-0041-5253-534f46540000',CHR='00004301-0000-0041-5253-534f46540000';
+const crc=a=>{let c=0xAA;for(const b of a){c^=b;for(let i=0;i<8;i++)c=c&128?((c<<1)^0xA6)&255:(c<<1)&255}return c};
+const frame=(cmd,data)=>{const f=[0xC0,cmd,data.length,...data];f.push(crc(f));return new Uint8Array(f)};
+let dev=null,ch=null,run=null,answered=null,onLong=null;
+const rawSend=b=>ch.properties.write?ch.writeValueWithResponse(b):ch.writeValueWithoutResponse(b);
+// One message at a time, and the log says whether it really got through.
+let queue=Promise.resolve(),lastIn=0;
+const send=b=>{
+  const job=queue.then(async()=>{
+    if(!ch)throw Error('The laser is not connected.');
+    note('out',b);
+    try{await Promise.race([rawSend(b),wait(5000).then(()=>{throw Error('Bluetooth did not confirm it within 5 seconds')})])}
+    catch(e){note('info',[],'NOT delivered: '+e.message);throw e}
+  });
+  queue=job.catch(()=>{});return job;
+};
+// ---- the log: every message, both ways ----
+const log=[];let paused=false,logStart=performance.now();
+const toHex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+const STATUS={0:'OK',1:'communication timeout',3:'checksum error',4:'unknown command',5:'not allowed',8:'hardware error',10:'not ready',16:'not ready'};
+const COMMANDS=[['Measure',0x40,[0]],['Laser on',0x41,[]],['Laser off',0x42,[]],['Ask for state',0x55,[1,0]],['Beep on',0x45,[]],['Beep off',0x46,[]],['Backlight on',0x47,[]],['Backlight off',0x48,[]]];
+const cmdName=c=>COMMANDS.find(x=>x[1]===c)?.[0].toLowerCase()||'command '+c.toString(16);
+const MODES={0:'none',1:'distance',2:'continuous distance',8:'angle',9:'continuous angle',10:'indirect height',11:'indirect length',22:'spirit level',23:'continuous level',60:'mode setting',63:'ERROR'};
+function meaning(dir,b){
+  const good=crc(b.slice(0,-1))===b.at(-1),bad=good?'':' Checksum is wrong.';
+  if(dir==='out')return 'Command: '+cmdName(b[1]);
+  const l=long(toHex(b).replaceAll(' ',''));
+  if(l){
+    const nums=[l.result,l.beam,l.angle].map(v=>Number.isFinite(v)?v.toFixed(3):'?');
+    return (l.pushed?'Sent by the laser itself: ':'State: ')+`mode ${l.mode}${MODES[l.mode]?' ('+MODES[l.mode]+')':''}, edge ${l.edge}, laser ${l.laserOn?'on':'off'}, counter ${l.counter}, state byte ${l.state}. `+(l.fits?`Length ${nums[0]} m, beam ${nums[1]} m, angle ${l.angle.toFixed(1)}°.`:`Numbers: ${nums.join(' | ')}.`)+bad;
+  }
+  if(b[0]===0xC0)return (b[1]===0x11?'Heartbeat from the laser.':`Unknown message, number ${b[1].toString(16)}.`)+bad;
+  if(b.length>=3&&b.length===b[1]+3){
+    if(b[0])return 'Refused: '+(STATUS[b[0]]||'status '+b[0].toString(16))+'.'+bad;
+    if(b[1]===4)return 'Distance '+(new DataView(new Uint8Array(b).buffer).getUint32(2,true)*50e-6).toFixed(4)+' m.'+bad;
+    return (b[1]?`OK, with ${b[1]} bytes of unknown data.`:'OK.')+bad;
+  }
+  return 'Unknown.';
+}
+function note(dir,b,text){
+  b=[...b];const e={t:performance.now()-logStart,dir,text:text||meaning(dir,b),hex:toHex(b)};log.push(e);
+  if(!paused)show(e);$('count').textContent=log.length+' messages';
+}
+function show(e){
+  const tr=document.createElement('tr');if(/Refused|wrong|Unknown|NOT|No answer|Disconnected/.test(e.text))tr.className='bad';
+  for(const v of [(e.t/1000).toFixed(2)+' s',{out:'sent',in:'received',info:'info'}[e.dir],e.text,e.hex])tr.insertCell().textContent=v;
+  $('log').prepend(tr);if($('log').rows.length>400)$('log').lastChild.remove();
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),say=t=>$('status').textContent=t;
+const ready=on=>{for(const b of document.querySelectorAll('#poll,#pollA,#both,#cmds button,#own button'))b.disabled=!on};
+function read(dv){   // metres, or null for packets without a distance
+  const b=new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength);
+  if(b[0]===0xC0&&b[1]===0x55&&b.length>=11)return dv.getFloat32(7,true);
+  if(b.length===7&&b[0]===0&&b[1]===4)return dv.getUint32(2,true)*50e-6;
+  return null;
+}
+// The long packet: mode and reference, status, counter, then three numbers. In indirect length mode these are
+// the calculated length, the distance along the beam and the angle. (Layout from the PLR 50 C code in CaveSurvey and bosch-plr-demo.)
+function long(hex){
+  const b=Uint8Array.from(hex.match(/../g),x=>parseInt(x,16)),dv=new DataView(b.buffer);
+  const at=b[0]===0xC0&&b[1]===0x55&&b[2]>=16?3:b[0]===0&&b[1]>=16?2:0;   // sent by the laser itself, or the answer to a status question
+  if(!at||b.length<at+16)return null;
+  let [result,beam,angle]=[4,8,12].map(o=>dv.getFloat32(at+o,true));const a=angle*Math.PI/180;
+  // Bosch's document calls the middle number both height (page 19) and distance (page 21). If it is the height, work out the beam.
+  if(b[at]>>2===11&&beam&&Math.abs(result*Math.tan(a)-beam)<.006&&Math.abs(result-beam*Math.cos(a))>.006)beam=Math.hypot(result,beam);
+  // The three numbers prove their own meaning: length = beam × cos(angle), or × sin(angle) for a height.
+  const fits=beam>0&&Math.abs(angle)<=360&&(Math.abs(Math.abs(beam*Math.cos(a))-Math.abs(result))<.006||Math.abs(Math.abs(beam*Math.sin(a))-Math.abs(result))<.006);
+  return {pushed:at===3,mode:b[at]>>2,edge:b[at]&3,state:b[at+1].toString(16).padStart(2,'0'),counter:dv.getUint16(at+2,true),laserOn:!!(b[at+1]&1),result,beam,angle,fits};
+}
+function packet(e){
+  const t=performance.now(),dv=e.target.value,m=read(dv),hex=[...new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  lastIn=t;note('in',new Uint8Array(dv.buffer,dv.byteOffset,dv.byteLength));
+  if(run)run.packets.push([t,m,hex]);
+  const l=long(hex);if(l?.fits&&l.beam>0)$('now').textContent=l.beam.toFixed(3)+' m at '+l.angle.toFixed(1)+'°';else if(m>0)$('now').textContent=m.toFixed(3)+' m';
+  onLong?.(l);
+  answered?.({m,ok:m!=null,long:!!l});
+}
+$('connect').onclick=async()=>{
+  if(!navigator.bluetooth)return say(' This browser has no Bluetooth. Use Chrome.');
+  try{
+    say(' Connecting…');if(dev?.gatt.connected)dev.gatt.disconnect();ch=null;queue=Promise.resolve();
+    const d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Bosch'},{namePrefix:'GLM'},{namePrefix:'PLR'},{services:[SVC]}],optionalServices:[SVC,'device_information','battery_service']});
+    d.addEventListener('gattserverdisconnected',()=>{ch=null;ready(false);answered?.({lost:true});note('info',[],'Disconnected');say(' Disconnected. Press Connect again.')});
+    ch=await (await (await d.gatt.connect()).getPrimaryService(SVC)).getCharacteristic(CHR);
+    ch.addEventListener('characteristicvaluechanged',packet);await ch.startNotifications();await send(frame(0x55,[1,0]));
+    ready(true);say(' Connected to '+d.name);
+    note('info',[],'Connected to '+d.name);dev=d;
+  }catch(e){ch=null;say(' '+e.message)}
+};
+// Whatever else the laser tells about itself.
+async function describe(d){
+  for(const s of await d.gatt.getPrimaryServices())for(const c of await s.getCharacteristics()){
+    const can=['read','write','writeWithoutResponse','notify','indicate'].filter(k=>c.properties[k]).join(', ');let v=[],t='';
+    if(c.properties.read&&s.uuid!==SVC)try{const x=await c.readValue();v=new Uint8Array(x.buffer,x.byteOffset,x.byteLength);t=[...v].every(q=>q>31&&q<127||!q)?' "'+String.fromCharCode(...v).replaceAll('\0','')+'"':''}catch{t=' could not be read'}
+    note('info',v,`Channel ${c.uuid.slice(0,8)} in service ${s.uuid.slice(0,8)} (${can||'no access'})${t}`);
+  }
+}
+const command=async(c,d)=>{
+  const t=performance.now();
+  try{await send(frame(c,d));await wait(6000);if(ch&&lastIn<t)note('info',[],'No answer from the laser within 6 seconds. Wake it up, then press Connect laser again.')}catch(e){say(' '+e.message)}
+};
+for(const [n,c,d] of COMMANDS){const b=document.createElement('button');b.className='plain';b.textContent=n;b.title=toHex(frame(c,d));b.disabled=true;b.onclick=()=>command(c,d);$('cmds').append(b)}
+{const b=document.createElement('button');b.className='plain';b.textContent='Device details';b.disabled=true;b.onclick=()=>describe(dev).catch(e=>note('info',[],'NOT read: '+e.message));$('cmds').append(b)}
+$('own').onsubmit=e=>{
+  e.preventDefault();const t=$('hex').value.replace(/0x|[\s,]/gi,'');
+  if(!/^([0-9a-f]{2}){1,20}$/i.test(t))return say(' Write whole bytes in hex, for example 55 01 00.');
+  const [c,...d]=t.match(/../g).map(x=>parseInt(x,16));
+  if(c>=0x35&&c<=0x3B)return say(' Not sent: commands 35 to 3B have been reported to restart these lasers or make them act strangely.');
+  if(c===0x4E||c===0x4F)return say(' Not sent: this changes the laser class, which is a safety setting.');
+  if(c===0x52)return say(' Not sent: this deletes measurements saved in the laser.');
+  if(c===0x55&&d[0]&2)return say(' Not sent: this would stop the buttons on the laser from working.');
+  if(!COMMANDS.some(x=>x[1]===c)&&!confirm('This page does not know command '+c.toString(16)+'. Unknown commands could change settings or calibration in the laser. Send it anyway?'))return;
+  command(c,d);
+};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Continue':'Pause';if(!paused){$('log').replaceChildren();log.slice(-400).forEach(show)}};
+$('clear').onclick=()=>{log.length=0;$('log').replaceChildren();$('count').textContent='';logStart=performance.now()};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['seconds,direction,meaning,bytes\n'+log.map(e=>[(e.t/1000).toFixed(3),e.dir,'"'+e.text.replaceAll('"','""')+'"',e.hex].join()).join('\n')],{type:'text/csv'}));a.download='laser-log.csv';a.click()};
+const start=()=>{ready(false);$('result').textContent='';$('csv').hidden=true;run={t0:performance.now(),packets:[],fails:0}};
+$('poll').onclick=async()=>{
+  start();say(' Measuring…');
+  try{while(ch&&performance.now()-run.t0<20000){
+    const reply=new Promise(r=>answered=r);await send(frame(0x40,[0]));   // front edge
+    const a=await Promise.race([reply,wait(6000).then(()=>({}))]);answered=null;
+    if(!(a.m>0)){run.fails++;await wait(100)}
+  }}catch(e){say(' '+e.message)}
+  answered=null;finish();
+};
+// Fire from the computer in triangle mode and look for the angle everywhere it could be:
+// sent by the laser itself, in its live state, or in its newest saved measurement.
+$('pollA').onclick=async()=>{
+  start();const r=run,shots=[],WAYS={push:'sent by the laser itself after each shot',state:'read from its live state after each shot',saved:'read from its saved measurements after each shot'};
+  let pushes=[],reply=null;onLong=l=>{if(l?.pushed)pushes.push(l);else if(l)reply?.(l)};
+  const ask=async d=>{const got=new Promise(ok=>reply=ok);await send(frame(0x55,d));const l=await Promise.race([got,wait(700)]);reply=null;return l||null};
+  const angleOf=l=>!l?null:l.fits?l.angle:(l.mode===8||l.mode===9)&&l.result?l.result:(l.mode===10||l.mode===11)&&l.angle?l.angle:null;
+  // Real only if it follows the tilt. An old value that never changes does not count.
+  const live=k=>{const a=shots.map(x=>angleOf(x[k])).filter(v=>v!=null);return a.length>=3&&new Set(a.map(v=>v.toFixed(2))).size>=Math.max(3,a.length*.6)};
+  let tries=['push','state','saved'],fails=0,stop='';
+  try{
+    say(' Measuring. Keep tilting the laser slowly.');
+    const st=await ask([1,0]),edge=st?st.edge:0;await ask([0xF1,0]);
+    const t0=performance.now();
+    while(ch&&performance.now()-t0<20000){
+      pushes=[];const got=new Promise(ok=>answered=a=>{if(a.lost||a.m!=null&&!a.long)ok(a)});
+      await send(frame(0x40,[edge<<6]));
+      const a=await Promise.race([got,wait(6000).then(()=>({}))]);answered=null;
+      if(!(a.m>0)){if(++fails>4){stop='The laser could not measure. Aim at a plain wall and try again.';break}await wait(100);continue}
+      const x={t:performance.now()-t0,m:a.m};shots.push(x);
+      if(tries.includes('push')){for(let i=0;i<8&&!pushes.length;i++)await wait(50);x.push=pushes.find(l=>!l.laserOn&&angleOf(l)!=null)||null}
+      if(tries.includes('state'))x.state=await ask([1,0]);
+      if(tries.includes('saved'))x.saved=await ask([0xE9,1]);
+      if(shots.length===5){const ok=tries.filter(live);if(!ok.length)break;tries=[ok[0]]}   // keep the first way that works, at full speed
+    }
+  }catch(e){stop=e.message}
+  onLong=answered=run=null;ready(!!ch);if(ch)say(' Done. Copy the result below.');
+  const way=tries.length===1&&live(tries[0])?tries[0]:null,box=$('result');
+  if(way){
+    const rows=shots.map(x=>({t:x.t,l:x[way],m:x.m})).filter(x=>angleOf(x.l)!=null).map(x=>{const an=angleOf(x.l),beam=x.l.fits?x.l.beam:x.m;return [(x.t/1000).toFixed(1),(x.l.fits?Math.abs(x.l.mode===10?beam*Math.cos(an*Math.PI/180):x.l.result):beam*Math.cos(an*Math.PI/180)).toFixed(3),beam.toFixed(3),an.toFixed(1)]});
+    const steady=shots.slice(5),rate=steady.length>1?1000*(steady.length-1)/(steady.at(-1).t-steady[0].t):0;
+    box.innerHTML=`<b>It works: length, beam and angle, fired by the computer.</b> ${rows.length} readings${rate?`, ${rate.toFixed(2)} per second`:''}. The angle is ${WAYS[way]}.<table style="margin-top:8px"><tr><th>Seconds</th><th>Length (m)</th><th>Beam (m)</th><th>Angle (°)</th></tr>${rows.map(q=>`<tr><td>${q.join('</td><td>')}</td></tr>`).join('')}</table>`;
+  }else{
+    const seen=Object.keys(WAYS).map(k=>{const l=shots.map(x=>x[k]).filter(Boolean);return `${WAYS[k]}: ${l.length?[...new Set(l.map(q=>`mode ${q.mode}, ${[q.result,q.beam,q.angle].map(v=>v.toFixed(2)).join(' | ')}`))].slice(0,3).join('; '):'nothing'}`});
+    box.innerHTML=(stop&&!shots.length?`<b>${stop}</b>`:shots.length<5?`<b>Not enough readings to tell (${shots.length}).</b> ${stop}`:`<b>Distance only.</b> The computer got ${shots.length} distances, but no angle that follows the tilt.`)+'<br>Angle '+seen.join('<br>Angle ')+'<br>Distances: '+(shots.map(x=>x.m.toFixed(3)).join(', ')||'none');
+  }
+  offer(r);
+};
+$('both').onclick=async()=>{
+  start();const out=[],angles=l=>l.map(x=>x.angle),moved=l=>l.length>2&&Math.max(...angles(l))-Math.min(...angles(l))>.5;
+  const line=l=>`${l.beam.toFixed(3)} m at ${l.angle.toFixed(1)}° (length ${l.result.toFixed(3)} m, mode ${l.mode})`+(l.fits?'':', does not add up');
+  const hexes=(n,f)=>r.packets.filter(p=>f(long(p[2]),p[2])).slice(-n).map(p=>p[2]),r=run;
+  try{
+    // 1. The user's own presses. Wait for four, or give up after a minute.
+    const c=[];onLong=l=>{if(l?.pushed&&!l.laserOn&&l.result>0)c.push(l)};
+    for(const t0=performance.now();ch&&c.length<4&&performance.now()-t0<60000;await wait(200))say(` Part 1 of 3: press the measure button on the laser, with a different tilt each time. Received ${c.length} of 4.`);
+    onLong=null;
+    out.push('<b>Your button presses:</b> '+(c.length?`${c.length} readings, ${c.filter(l=>l.fits).length} with a valid angle.<br>`+c.map(line).join('<br>'):'nothing arrived in a minute.'));
+    // 2. Is the angle there between readings?
+    say(' Part 2 of 3: tilt the laser slowly up and down (8 seconds).');
+    const d=[];onLong=l=>{if(l&&!l.pushed)d.push(l)};
+    for(const t0=performance.now();ch&&performance.now()-t0<8000;await wait(60))await send(frame(0x55,[1,0]));
+    onLong=null;out.push(`<b>Angle between readings:</b> ${moved(d)?'yes, it follows the tilt':'no'} (${(d.length/8).toFixed(1)} answers per second).`);
+    // 3. Can the computer start the reading (as in test 1) and then ask for the angle?
+    say(' Part 3 of 3: keep tilting slowly, the computer measures by itself (15 seconds).');
+    const e=[];let n=0;const t1=performance.now();
+    while(ch&&performance.now()-t1<15000){
+      const reply=new Promise(ok=>answered=a=>{if(a.m!=null&&!a.long||a.lost)ok(a)});await send(frame(0x40,[0]));
+      const a=await Promise.race([reply,wait(6000).then(()=>({}))]);answered=null;if(!(a.m>0)){await wait(100);continue}
+      n++;const st=new Promise(ok=>onLong=l=>{if(l)ok(l)});await send(frame(0x55,[1,0]));
+      const l=await Promise.race([st,wait(1000)]);onLong=null;if(l)e.push(l);
+    }
+    const secs=(performance.now()-t1)/1000;
+    out.push(`<b>Computer starts the reading, then asks for the angle:</b> ${n} distances (${(n/secs).toFixed(2)} per second), angle ${moved(e)?'<b>included</b>':'not included'}.`);
+  }catch(x){out.push('Stopped: '+x.message)}
+  onLong=answered=run=null;ready(!!ch);if(ch)say(' Done. Copy the result below.');$('now').textContent='–';
+  const raw=[...hexes(4,l=>l?.pushed),...hexes(3,l=>l&&!l.pushed),...hexes(2,(l,h)=>!l&&h.startsWith('0004'))];
+  $('result').innerHTML=out.join('<br><br>')+'<br><br>Raw: '+(raw.join('<br>')||'none');offer(r);
+};
+function finish(){
+  const r=run;run=null;ready(!!ch);if(ch)say(' Done');
+  const good=r.packets.filter(p=>p[1]>0),gaps=good.slice(1).map((p,i)=>p[0]-good[i][0]).sort((a,b)=>a-b);
+  if(good.length<3){$('result').innerHTML=`<b>Only ${good.length} reading${good.length===1?'':'s'} arrived.</b> ${r.packets.length} packets, ${r.fails} failed attempts.`;return}
+  const at=q=>gaps[Math.min(gaps.length-1,Math.floor(q*gaps.length))],v=good.map(p=>p[1]*1000),mean=v.reduce((a,b)=>a+b)/v.length,sd=Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0)/(v.length-1));
+  const rate=1000*(good.length-1)/(good.at(-1)[0]-good[0][0]);
+  $('result').innerHTML=`<b>${rate.toFixed(2)} readings per second</b> (${good.length} readings, ${r.fails} failed)<br>Time between readings: typically ${at(.5).toFixed(0)} ms, fastest ${gaps[0].toFixed(0)}, slowest ${gaps.at(-1).toFixed(0)}<br>Spread if the laser stood still: ±${sd.toFixed(1)} mm (${Math.min(...v).toFixed(1)}–${Math.max(...v).toFixed(1)})<br>At this speed, one slow turn in 4 minutes gives about ${Math.round(rate*240)} points, one every ${(360/(rate*240)).toFixed(2)}°.`;
+  offer(r);
+}
+function offer(r){
+  $('csv').hidden=false;$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['ms,metres,packet,mode,laser on,length,beam,angle\n'+r.packets.map(p=>[(p[0]-r.t0).toFixed(1),p[1]??'',p[2],...(l=>l?[l.mode,+l.laserOn,l.result,l.beam,l.angle]:['','','','',''])(long(p[2]))].join()).join('\n')],{type:'text/csv'}));a.download='laser-speed.csv';a.click()};
+}
+</script></body></html>
