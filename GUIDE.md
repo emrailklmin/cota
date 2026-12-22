@@ -118,7 +118,7 @@ For quick surveys with a laser and a measuring stick: Z (height) is exact, X and
 
 **Getting the page onto the phone**
 1. Same Wi-Fi (at home, to try it): run `python3 -m http.server 8766 --bind 0.0.0.0` in this folder, find the Mac's address with `ipconfig getifaddr en0`, and open `http://THAT-ADDRESS:8766/field.html` on the phone. This needs the Wi-Fi, so it won't work in the field.
-2. For use with no signal: open https://emrailklmin.github.io/cota/field.html on the phone once, then Share ▸ Add to Home Screen. It then runs offline (it caches itself the first time), and the points stay in the phone until you share them. `field.html` has no dependencies, but opening it straight from the phone's Files app is unreliable, especially on iPhone.
+2. For use with no signal: open https://emrailklmin.github.io/cota/app/field.html on the phone once, then Share ▸ Add to Home Screen. It then runs offline (it caches itself the first time), and the points stay in the phone until you share them. `field.html` has no dependencies, but opening it straight from the phone's Files app is unreliable, especially on iPhone.
 
 ## Groups
 Use groups to keep separate objects apart, such as a shed and a fence post, or a roof and a wall.

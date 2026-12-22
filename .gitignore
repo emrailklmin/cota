@@ -4,6 +4,7 @@ dist/
 # measurements of real places stay on the owner's computer
 output/
 *.cota
+!examples/courtyard.cota
 # early icon and name ideas
 brand/build_brand.py
 brand/*.html
@@ -12,3 +13,4 @@ brand/names*.svg
 brand/lodra.svg
 brand/pejla.svg
 brand/ytra.svg
+_site/

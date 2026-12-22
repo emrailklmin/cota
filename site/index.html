@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cota · Measure a place, build it in 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Free, open-source 3D for real places. Measure uneven ground with a laser, add point clouds and 3D objects, and hand over a sheet someone can build from.">
+<meta name="theme-color" content="#0d2126">
+<meta property="og:title" content="Cota · Measure a place, build it in 3D">
+<meta property="og:description" content="Measure uneven ground with a laser, add point clouds and 3D objects, and see it all in one place.">
+<meta property="og:image" content="https://emrailklmin.github.io/cota/img/courtyard.jpg">
+<link rel="icon" href="./app/brand/favicon.svg">
+<script type="importmap">{"imports":{"three":"./app/vendor/three.module.js"}}</script>
+<style>
+:root{--night:#0d2126;--ink:#12282d;--mut:#54696e;--line:#d3dde0;--paper:#f3f6f7;--lamp:#f2a93b;--acc:#1f5c60}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.025em;text-wrap:balance}p{margin:0}a{color:var(--acc)}img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1180px,100% - 48px);margin-inline:auto}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;font-weight:650;text-decoration:none;background:var(--acc);color:#fff}
+.btn:hover{background:#28757a}.btn.lamp{background:var(--lamp);color:#231604}.btn.lamp:hover{background:#ffbd57}
+.btn.line{background:none;box-shadow:inset 0 0 0 1.5px currentColor;color:inherit}.btn.line:hover{background:#ffffff1a}
+
+/* the courtyard fills the first screen */
+#hero{position:relative;height:100svh;min-height:640px;max-height:1100px;color:#eef5f4;background:var(--night) url(img/courtyard.jpg) 60% 50%/cover;overflow:hidden}
+#scene{position:absolute;inset:0;opacity:0;transition:opacity .9s}.live #scene{opacity:1}#scene canvas{width:100%;height:100%;display:block;cursor:grab}#scene canvas:active{cursor:grabbing}
+#hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0d2126e0 0,#0d212699 30%,transparent 55%),linear-gradient(0deg,#0d2126cc 0,transparent 26%)}
+#hero>.wrap{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;pointer-events:none}#hero a,#hero button,#hero input,#hero label{pointer-events:auto}
+nav{display:flex;align-items:center;gap:26px;padding:22px 0;font-size:15px}nav a{color:inherit;text-decoration:none;opacity:.85}nav a:hover{opacity:1;text-decoration:underline}
+nav .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;margin-right:auto;opacity:1}nav .logo:hover{text-decoration:none}
+.say{margin:auto 0;max-width:560px;padding-block:20px}
+h1{font-size:clamp(38px,4.7vw,66px);font-weight:750}
+.say p{margin:20px 0 28px;font-size:19px;color:#cfdedd;max-width:40ch}.go{display:flex;flex-wrap:wrap;gap:12px}
+.tour{padding-bottom:26px;display:grid;grid-template-columns:auto 1fr auto;gap:10px 26px;align-items:center}
+.steps{display:flex;gap:6px}.steps button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 16px;border:0;border-radius:9px;background:#ffffff1c;color:#eef5f4;cursor:pointer;backdrop-filter:blur(6px)}
+.steps button:hover{background:#ffffff30}.steps button[aria-pressed=true]{background:#eef5f4;color:var(--ink)}
+#caption{font-size:15px;color:#cfdedd;max-width:60ch;min-height:3.2em;display:flex;align-items:center}
+#fade{display:flex;align-items:center;gap:10px;font-size:14px;color:#cfdedd}#fade[hidden]{visibility:hidden}#alpha{width:120px;accent-color:var(--lamp)}
+#hero:not(.live) .tour{visibility:hidden}
+
+section{padding:104px 0 0}h2{font-size:clamp(30px,3.6vw,46px);font-weight:720}h3{font-size:21px;letter-spacing:-.01em}
+.lead{margin-top:18px;font-size:19px;color:var(--mut);max-width:56ch}
+.pic{border-radius:12px;border:1px solid var(--line);box-shadow:0 24px 60px -30px #0d212680}
+.inside .pic{margin-top:44px;width:100%}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin-top:36px}.facts p{color:var(--mut);margin-top:8px}
+.pair{display:grid;grid-template-columns:1.25fr 1fr;gap:64px;align-items:center}.pair.flip{grid-template-columns:1fr 1.25fr}.pair.flip .pic{order:2}
+.tools{margin-top:112px;padding:96px 0;background:var(--night);color:#eef5f4}.tools .lead{color:#b9cccb}.tools a{color:var(--lamp)}
+.two{display:grid;grid-template-columns:1fr 1.1fr;gap:72px}.two>*{min-width:0}
+.ways{list-style:none;padding:0;margin:26px 0 0}.ways li{padding:13px 0;border-top:1px solid #ffffff26;color:#b9cccb}.ways b{color:#eef5f4}
+pre{margin:26px 0 0;padding:20px;border-radius:12px;background:#071518;overflow:auto;font:14.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d8e6e4}pre i{font-style:normal;color:#8ba5a4}pre b{color:var(--lamp);font-weight:600}
+.get{display:grid;grid-template-columns:1fr 1fr;margin-top:44px;border:1px solid var(--line);border-radius:14px;background:#fff}.get>div{padding:36px}.get>div+div{border-left:1px solid var(--line)}.get p{color:var(--mut);margin:12px 0 24px}
+details{margin-top:20px;color:var(--mut);font-size:16px}summary{cursor:pointer;color:var(--ink);font-weight:600}details ol{padding-left:22px}
+footer{margin-top:96px;padding:32px 0 48px;border-top:1px solid var(--line);font-size:15px;color:var(--mut)}footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}footer p{flex:1 1 420px}
+@media(max-width:900px){
+  #hero{max-height:none;min-height:680px}#hero::after{background:linear-gradient(180deg,#0d2126f0 0,#0d2126b8 38%,transparent 58%),linear-gradient(0deg,#0d2126e6 0,transparent 30%)}
+  .say{margin:0;padding-top:12px}.say p{font-size:17px;margin:14px 0 20px}nav{padding:16px 0;gap:18px}nav a:not(.logo):not(.keep){display:none}
+  .tour{margin-top:auto;grid-template-columns:1fr;gap:8px;padding-bottom:18px}.steps button{flex:auto;padding:0 8px;font-size:14px;white-space:nowrap}
+  section{padding-top:72px}.facts,.pair,.pair.flip,.two,.get{grid-template-columns:1fr}.facts{gap:24px}.pair,.two{gap:36px}.pair.flip .pic{order:0}.tools{margin-top:80px;padding:72px 0}.get>div+div{border-left:0;border-top:1px solid var(--line)}.get>div{padding:26px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#scene{transition:none}}
+</style>
+</head>
+<body>
+<header id="hero">
+  <div id="scene" role="img" aria-label="A made-up courtyard in 3D: a house, stone walls, an olive tree, a gate and lit lanterns"></div>
+  <div class="wrap">
+    <nav><a class="logo" href="./"><img src="./app/brand/cota.svg" width="34" height="34" alt="">Cota</a><a href="#inside">What it does</a><a href="#tools">Laser and tools</a><a class="keep" href="https://github.com/emrailklmin/cota">GitHub</a></nav>
+    <div class="say">
+      <h1>Measure a place.<br>Build it in 3D.</h1>
+      <p>Take uneven ground, scans and 3D objects, and put them together in one model with real dimensions. Free and open source.</p>
+      <div class="go"><a class="btn lamp" href="./app/">Open Cota</a><a class="btn line" href="#get">Get the Mac app</a></div>
+    </div>
+    <div class="tour">
+      <div class="steps" role="group" aria-label="Steps">
+        <button data-step="measure" aria-pressed="true" data-text="A laser measures 30 spots from two places. Cota works out where they are and shows how uneven the ground is.">Measure</button>
+        <button data-step="scan" aria-pressed="false" data-text="Four point clouds join the measured ground: paving, house, stone walls, and the trees and flowers.">Add scans</button>
+        <button data-step="place" aria-pressed="false" data-text="Gate, lanterns, benches and a table are placed as 3D objects at their real size. Drag to look around.">Place objects</button>
+      </div>
+      <div id="caption" aria-live="polite"></div>
+      <label id="fade" hidden>Scans <input type="range" id="alpha" min="5" max="100" value="100"></label>
+    </div>
+  </div>
+</header>
+<main>
+<section id="inside" class="inside"><div class="wrap">
+  <h2>The same courtyard, inside Cota</h2>
+  <p class="lead">Everything you saw above is one Cota project. The place is made up, but the file is real. <a href="./app/#courtyard">Open it in Cota</a> and move things around.</p>
+  <img class="pic" src="img/app.jpg" width="1800" height="1083" loading="lazy" alt="Cota with the courtyard open, the gate selected, and a list of all layers">
+  <div class="facts">
+    <div><h3>Everything in layers</h3><p>Show, hide, lock and fade measurements, scans and objects. Select several and move them together.</p></div>
+    <div><h3>Objects that fit</h3><p>Match corners on an object to points you measured, and Cota moves, turns and sizes it to fit.</p></div>
+    <div><h3>Most file types</h3><p>Read PLY, XYZ, LAS, STL, OBJ, glTF, DXF and STEP. Export to CSV, PLY, STL, OBJ and DXF.</p></div>
+  </div>
+</div></section>
+<section><div class="wrap pair">
+  <img class="pic" src="img/ground.jpg" width="1500" height="1125" loading="lazy" alt="Measured ground coloured by height, with 30 numbered spots and two laser stations">
+  <div><h2>See how uneven the ground is</h2><p class="lead">Put a laser on a tripod in two places and measure the distance to each spot. Cota finds the positions, warns when readings disagree and colours the surface by height. Heights are stretched five times here, to show the hollow.</p></div>
+</div></section>
+<section><div class="wrap pair flip">
+  <div><h2>Hand over a sheet</h2><p class="lead">Print views from above, the front and the side, with coordinates and lengths. Whoever builds it can check every measurement without having the program.</p></div>
+  <img class="pic" src="img/sheet.jpg" width="1273" height="955" loading="lazy" alt="A printed sheet with three views of a garden shed and its dimensions">
+</div></section>
+<div class="tools" id="tools"><div class="wrap two">
+  <div><h2>Works with the Bosch PLR&nbsp;50&nbsp;C</h2><p class="lead">That is the laser Cota is developed with. Connect it over Bluetooth in Chrome, Edge or the Mac app, press its button, and the distance lands in the right place. Other Bosch GLM and PLR models may work, but are not tested.</p></div>
+  <div><h2>Or bring your own tool</h2><p class="lead">You are free to connect anything else. The code is open, and one function takes in every reading.</p>
+    <pre><i>// from any laser, sensor or script</i>
+<b>cota.reading</b>({ mm: 4215.5, name: 'My laser' })</pre>
+    <ul class="ways"><li><b>No code:</b> type, paste a list, or use a tool that types like a keyboard.</li><li><b>Files:</b> bring in points from scanners and total stations.</li><li><b>A few lines:</b> there is a <a href="https://github.com/emrailklmin/cota/blob/main/INTEGRATIONS.md">Bluetooth example to start from</a>.</li></ul></div>
+</div></div>
+<section id="get"><div class="wrap">
+  <h2>Start measuring</h2>
+  <p class="lead">No account. Your projects stay on your own device, and nothing you measure is sent anywhere.</p>
+  <div class="get">
+    <div><h3>In the browser</h3><p>Nothing to install. On site there is also a <a href="./app/field.html">phone page</a> for writing down heights, and it works without a signal once opened.</p><a class="btn" href="./app/">Open Cota</a></div>
+    <div><h3>On a Mac</h3><p>Its own window, menus and files. For Macs with Apple silicon and macOS 13 or later.</p><a class="btn" href="https://github.com/emrailklmin/cota/releases/latest/download/Cota.dmg">Download for Mac</a>
+      <details><summary>macOS will ask first. Here is why</summary><p>Cota is not registered with Apple, which costs money every year. After the first try:</p><ol><li>Close the message.</li><li>Open System Settings, then Privacy &amp; Security.</li><li>Scroll down and click Open Anyway.</li></ol></details></div>
+  </div>
+</div></section>
+</main>
+<footer><div class="wrap"><p>Cota comes without any warranty. Check important lengths on site before you cut, order or build. Not connected to Bosch.</p><a href="https://github.com/emrailklmin/cota">Code</a><a href="https://github.com/emrailklmin/cota/blob/main/GUIDE.md">Guide</a><a href="https://github.com/emrailklmin/cota/blob/main/LICENSE">MIT licence</a><a href="https://github.com/emrailklmin/cota/blob/main/THIRD-PARTY.md">Credits</a></div></footer>
+<script type="module">import('./demo.js').catch(e=>console.warn('The 3D courtyard could not start, so a picture is shown.',e))</script>
+</body>
+</html>

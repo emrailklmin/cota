@@ -213,8 +213,7 @@ select.sm{padding:3px 20px 3px 6px;font-size:12px}
 #gizmo g{cursor:pointer}#gizmo text{font:700 10px system-ui;text-anchor:middle;dominant-baseline:central;fill:#fff;pointer-events:none}
 #status{position:absolute;left:0;right:0;bottom:0;height:26px;display:flex;align-items:center;gap:18px;padding:0 12px;z-index:3;background:#fffffff2;border-top:1px solid #d5dbe1;font-size:11.5px;color:#5b6470;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 #stSel{flex:1;overflow:hidden;text-overflow:ellipsis}#stSel b{color:var(--ink)}
-#view.nolbl .lbl{background:#fffffff0;border:1px solid #1b2230;border-radius:4px;padding:0 5px;font:600 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.18)}
-.lbl.on{background:var(--sel);border-color:var(--sel)!important;color:#fff}
+#view.nolbl .lbl{display:none}
 .pop label.chk{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:13px}
 #vtools select{background:#fff;border:1px solid var(--line);border-radius:7px;box-shadow:var(--sh);font-weight:600;font-size:12px}
 #vtools label.tg{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:7px;box-shadow:var(--sh);padding:5px 10px;cursor:pointer;font-size:12px;font-weight:600;color:#3a4150}
@@ -268,7 +267,8 @@ dialog ol,dialog ul{margin:4px 0 8px;padding-left:20px}dialog li{margin:3px 0}
 #rowActions .btn{min-height:34px}
 #rowSwap{margin-right:auto}
 #netTbl .spotSide{font-size:10px;font-weight:700;color:var(--acc);margin-right:4px}
-.lbl{background:#fff;border:1.5px solid #1b2230;border-radius:4px;padding:0 5px;font:700 12px -apple-system,system-ui,sans-serif;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.lbl{background:#fffffff0;border:1px solid #1b2230;border-radius:4px;padding:0 5px;font:600 11px/16px -apple-system,system-ui,sans-serif;pointer-events:none;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.lbl.on{background:var(--sel);border-color:var(--sel)!important;color:#fff}
 .len{background:#26323ddd;border-radius:3px;padding:0 5px;font:500 10.5px/15px -apple-system,system-ui,sans-serif;pointer-events:none;color:#fff;font-variant-numeric:tabular-nums}
 
 /* projects */
@@ -625,7 +625,7 @@ body.sheeton #app{visibility:hidden}
       <button class="opt" id="sImport"><b>Import a scan or CAD file</b><span>PLY, XYZ, LAS, STL, OBJ, DXF, STEP… then measure on it.</span></button>
       <button class="opt" id="sOpen"><b>Open a saved project</b><span>Pick up an earlier project on this device, or open a project file.</span></button>
     </div>
-    <div class="links"><button class="link" id="sExample">Try the example</button><span>·</span><a href="field.html">Measuring on site? Use the phone page</a><span>·</span><button class="link" id="sHelp">How it works</button><span id="sMacDot" hidden>·</span><a id="sMac" href="https://github.com/emrailklmin/cota/releases/latest" hidden>Get the Mac app</a><span id="sBringDot" hidden>·</span><button class="link" id="sBring" hidden>Bring projects from the browser</button></div>
+    <div class="links"><button class="link" id="sCourtyard">Look around in a courtyard</button><span>·</span><button class="link" id="sExample">Try a simple example</button><span>·</span><a href="field.html">Measuring on site? Use the phone page</a><span>·</span><button class="link" id="sHelp">How it works</button><span id="sMacDot" hidden>·</span><a id="sMac" href="https://github.com/emrailklmin/cota/releases/latest" hidden>Get the Mac app</a><span id="sBringDot" hidden>·</span><button class="link" id="sBring" hidden>Bring projects from the browser</button></div>
   </div></div>
   <div id="legend"></div>
   <div id="pickBar" hidden role="status"><span></span><button class="btn sm primary" id="pickDone">Done</button><button class="btn sm" id="pickCancel">Cancel</button></div>
@@ -1597,6 +1597,7 @@ $('unit').onchange=()=>{
   scaleMeasurements(S,f);for(const d of S.dists)d.d=+d.d.toFixed(4);
   S.unit=$('unit').value;scaleScans(f);scaleObjects(S.objects,f);(S.objects||[]).forEach(poseObject);if(objTab())renderObjects();commit();fit();
 };
+const openCourtyard=async()=>{try{toast('Opening the courtyard…');await openFile(new File([await (await fetch('./examples/courtyard.cota')).blob()],'courtyard.cota'))}catch(e){toast('The example could not be opened. '+e.message)}};
 const openExample=()=>openProject({...blank(),title:'Example: garden shed',by:'Me',for:'Handyman',unit:'mm',notes:'Roof slopes toward the back. Measure from corner A (origin) on the floor.',
   points:[['A',0,0,0],['B',2400,0,0],['C',2400,1800,0],['D',0,1800,0],['E',0,0,2000],['F',2400,0,2000],['G',2400,1800,1700],['H',0,1800,1700]].map((r,i)=>({id:i+1,label:r[0],x:r[1],y:r[2],z:r[3],g:1}))});
 function download(name,text,type){
@@ -3994,7 +3995,7 @@ function setFlat(e,flat){
   if(flat)e.flat=true;else{delete e.flat;delete e.slope}
   return true;
 }
-function lzAccept(m,src,edge,tilt,length){
+function lzAccept(m,src,edge,tilt,length,tool=null){   // tool: the name of something other than the Bosch laser, see cota.reading
   const now=Date.now(),requested=LZ.busy,discard=LZ.busy&&LZ.forCal&&!$('calib').open,target=requested?LZ.pending:shotTarget();
   lzFinish();
   if(discard){   // answered after the calibration was closed: it must not land in the sheet
@@ -4005,16 +4006,22 @@ function lzAccept(m,src,edge,tilt,length){
   if(src==='device'&&calibWidth()){if(edge!==2){lzMsg('Set the laser to its rear edge for the width, and press again.',true);return}}
   else if(src==='device'&&edge!==LZ.ref){lzMsg(`Button press ignored: the device measured from its ${LZ_REF[edge]}, your setting says ${LZ_REF[LZ.ref]}. Set “Measure from the” to ${LZ_REF[edge]} and press again.`,true);return}
   if($('calib').open){LZ.last=m;LZ.lastAt=now;LZ.lastSrc=src;calibTake(m,tilt,length);lzAfter();return}
-  const f=LZ_F[S.unit]||1000,laser={metres:m,offsetMm:LZ.off,reference:LZ_REF[edge],source:src,packet:LZ.raw,tilt,length};
+  const f=LZ_F[S.unit]||1000,off=tool?tool.offset:LZ.off,laser={metres:m,offsetMm:off,reference:tool?tool.name:LZ_REF[edge],source:src,packet:tool?undefined:LZ.raw,tilt,length};
   const flat=tilt!=null&&LZ.store!=='beam',{beam,level,rise}=lzParts(laser),v=flat?level:beam;
   if(flat&&!(level>.001*f)){lzMsg('Aimed straight up or down, so the horizontal length is zero. Choose “Beam length” for this spot.',true);lzAfter();return}
   LZ.last=m;LZ.lastAt=now;LZ.lastSrc=src;
   const ok=recordShot(target,+v.toFixed(dec(S.unit)+3),false,laser,flat);
   const up=tilt==null?'':` ${flat?'length':'beam length'} (${flat?'beam '+fmt(beam):'length '+fmt(level)}, tilt ${tilt.toFixed(1)}°, ${fmt(Math.abs(rise))} ${rise<0?'below':'above'} the laser)`;
-  lzMsg(ok?`${fmt(v)} ${S.unit}${up} stored (raw ${LZ.raw} = ${(m*1000).toFixed(2)} mm from the ${LZ_REF[edge]}${LZ.off?`, ${LZ.off>0?'+':''}${LZ.off} mm offset`:''}).`:'Got '+fmt(v)+' '+S.unit+'. Reading not stored. Check the active surface, target and row name.',!ok);
+  lzMsg(ok?`${fmt(v)} ${S.unit}${up} stored (${tool?'':`raw ${LZ.raw} = `}${(m*1000).toFixed(2)} mm from ${tool?tool.name:'the '+LZ_REF[edge]}${off?`, ${off>0?'+':''}${off} mm offset`:''}).`:'Got '+fmt(v)+' '+S.unit+'. Reading not stored. Check the active surface, target and row name.',!ok);
   $('lzLast').textContent=fmt(v)+' '+S.unit+(tilt==null?'':' · '+tilt.toFixed(1)+'°');
-  lzAfter();
+  lzAfter();return ok;
 }
+/* The way in for any other tool, documented in INTEGRATIONS.md. One reading goes to the same place as a press on the laser:
+   the marked cell under Trilateration. mm is along the beam, tilt in degrees is optional. Returns whether it was stored. */
+window.cota={reading({mm,tilt=null,name='another tool',offset=0}={}){
+  if(![mm,offset].every(Number.isFinite)||!(mm>0)||(tilt!=null&&!(Math.abs(tilt)<=90)))throw TypeError('cota.reading needs {mm: a distance above 0, tilt: degrees from -90 to 90 or nothing}');
+  return lzAccept(mm/1000,'tool',LZ.ref,tilt??undefined,undefined,{name:String(name).slice(0,40),offset})===true;
+}};
 function lzAfter(){
   clearTimeout(LZ.dotTimer);
   if(LZ.keep&&LZ.ok)LZ.dotTimer=setTimeout(()=>{if(LZ.keep&&LZ.ok&&!LZ.busy)lzLaserOn()},350);
@@ -4199,12 +4206,12 @@ $('peAdd').onclick=$('sBlank').onclick;
 $('sDist').onclick=()=>{showTab('dist');setTimeout(()=>$('dquick').focus(),60)};
 $('sImport').onclick=()=>$('cfile').click();$('peImp').onclick=()=>$('cfile').click();
 $('sOpen').onclick=()=>showProjects();
-$('sExample').onclick=openExample;$('peEx').onclick=openExample;
+$('sExample').onclick=openExample;$('sCourtyard').onclick=openCourtyard;$('peEx').onclick=openExample;
 $('pePaste').onclick=()=>$('paste').click();
 
 /* ---------- init ---------- */
 size();loop();
-const ready=start().then(()=>{if(sessionStorage.getItem('cota.show')){sessionStorage.removeItem('cota.show');showProjects()}});
+const ready=start().then(()=>{if(location.hash==='#courtyard'){history.replaceState(null,'',location.pathname);return openCourtyard()}if(sessionStorage.getItem('cota.show')){sessionStorage.removeItem('cota.show');showProjects()}});
 window.__app={ready,newProject,showProjects,chooseFile,saveToFile,saveAll,get S(){return S},get cam(){return cam},get clouds(){return clouds},get placed(){return placed},objectTris,flush,openProject,openFile,refineScan};   // for the desktop app's menu, the browser console and tests
 </script>
 </body>
