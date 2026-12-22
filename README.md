@@ -20,6 +20,11 @@ A laser measures the uneven ground. Point clouds bring in the paving, house, wal
 - **Hand it over:** a printout with views, coordinates and lengths, or an export to CAD.
 - **Private:** everything stays on your device. No account, nothing is sent anywhere.
 
+## Where it comes from
+Cota began while I was on vacation in Spain, and the name is a small souvenir. In Spanish, a *cota* is a measurement written on a drawing, or the height of a point on the ground.
+
+Since then I have used it to map out point clouds of car parks, a garage, rooms indoors and digging for pipes.
+
 ## Lasers and other tools
 Cota is developed with the **Bosch PLR 50 C**, over Bluetooth. Other Bosch GLM and PLR models may work, but are not tested.
 
