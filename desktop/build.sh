@@ -19,7 +19,7 @@ VERSION=$(plutil -extract version raw desktop/package.json)
 rm -f "$R/default_app.asar"
 mkdir -p "$R/app/web/examples" "$R/app/web/brand"
 cp desktop/main.js desktop/preload.js desktop/package.json "$R/app/"
-cp index.html field.html ./*.js manifest.webmanifest "$R/app/web/"
+cp index.html field.html ./*.js ./*.css manifest.webmanifest "$R/app/web/"
 cp -R vendor "$R/app/web/"; cp examples/*.* "$R/app/web/examples/"; cp brand/cota.svg brand/favicon.svg "$R/app/web/brand/"
 cp LICENSE THIRD-PARTY.md "$R/"; cp -R licenses "$R/"
 cp desktop/cota.icns "$R/cota.icns"; rm -f "$R/electron.icns"
