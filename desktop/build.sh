@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds dist/Cota.app from the files in this project.   bash desktop/build.sh
+# Builds dist/Cota.app from the files in this project.   bash desktop/build.sh [other folder than dist]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 V=45.8.2
 SUM=4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e
 ZIP="electron-v$V-darwin-arm64.zip"
 CACHE="$HOME/Library/Caches/cota-build"
-mkdir -p "$CACHE" dist
+OUT="${1:-dist}"; mkdir -p "$CACHE" "$OUT"
 # Electron is downloaded once, from its official releases, and always checked against the checksum published there.
 [ -f "$CACHE/$ZIP" ] || curl -fL -o "$CACHE/$ZIP" "https://github.com/electron/electron/releases/download/v$V/$ZIP"
 echo "$SUM  $CACHE/$ZIP" | shasum -a 256 -c - >/dev/null
@@ -47,5 +47,5 @@ plutil -replace UTExportedTypeDeclarations -json '[{"UTTypeIdentifier":"io.githu
 xattr -cr "$A"
 codesign --force --deep --sign - "$A" 2>/dev/null
 codesign --verify --deep --strict "$A"
-rm -rf dist/Cota.app; ditto "$A" dist/Cota.app
-echo "Built dist/Cota.app $VERSION ($(du -sh dist/Cota.app | cut -f1 | tr -d ' '))"
+rm -rf "$OUT/Cota.app"; ditto "$A" "$OUT/Cota.app"
+echo "Built $OUT/Cota.app $VERSION ($(du -sh "$OUT/Cota.app" | cut -f1 | tr -d ' '))"

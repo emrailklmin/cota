@@ -87,10 +87,10 @@
         <label class="f"><span>Extra offset (mm), added to every reading</span><input id="lzOff" type="number" step="any" inputmode="decimal" value="0"></label></div>
       <div class="row"><button class="btn sm" id="lzCal">Calibrate on the tripod…</button><span class="hint" id="lzCalNote" style="flex:1"></span></div>
       <div class="row" id="lzBtns" style="display:none"><button class="btn sm" id="lzDot">Laser dot on</button><button class="btn sm" id="lzDotOff">Laser dot off</button></div>
-      <label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="lzKeep" checked> Dot stays on after each reading, so I can aim at the next spot</label>
-      <p class="hint" style="margin:6px 0 0"><b>Hands-free:</b> just press the measure button on the laser itself. The reading goes into the sheet and the cursor jumps to the next spot. Keep the reference on the device (front / rear) the same as chosen here.</p>
+      <label style="display:flex;gap:6px;align-items:center;font-size:12px;cursor:pointer"><input type="checkbox" id="lzKeep" checked> After <b>Measure</b> here, turn the dot back on for the next spot</label>
+      <p class="hint" style="margin:6px 0 0"><b>Hands-free:</b> just press the measure button on the laser itself. The reading goes into the sheet and the cursor jumps to the next spot. Cota follows the edge (front / rear) set on the laser. Only with an extra offset must it be the same as chosen here.</p>
       <details style="margin-top:6px"><summary style="font-size:12px;cursor:pointer">Distance and tilt together</summary><p class="hint" style="margin:4px 0 0">On the laser, choose <b>indirect length</b> (the triangle with a solid line along the bottom) and press its own button. Cota stores the horizontal <b>length</b>, or the <b>beam length</b> if you choose that above the Measure button, and works out the height. The Measure button here gives only the distance along the beam.</p>
-      <p class="hint" style="margin:4px 0 0">On a tripod with a degree scale? Type the <b>turning angle</b> above the Measure button. Then one station is enough to place a spot. Choose <b>tripod thread</b> as the reference, here and on the laser.</p></details><p class="hint" id="lzNote" style="margin:6px 0 0"></p></div>
+      <p class="hint" style="margin:4px 0 0">On a tripod with a degree scale? Type the <b>turning angle</b> above the Measure button. Then one station is enough to place a spot. Choose <b>tripod thread</b> as the reference, here and on the laser.</p></details><details style="margin-top:6px"><summary style="font-size:12px;cursor:pointer">Messages from the laser</summary><pre id="lzLog" style="margin:4px 0 0;max-height:180px;overflow:auto;font-size:11px;white-space:pre-wrap;user-select:text;-webkit-user-select:text">Nothing yet.</pre></details><p class="hint" id="lzNote" style="margin:6px 0 0"></p></div>
     <div class="card" id="netSurf"><h4>Surface</h4>
       <div class="row"><select id="netSel" style="flex:1"></select><button class="btn sm" id="netNew">+ New surface</button></div>
       <div class="row"><label class="f" style="flex:1"><span>Name</span><input id="netName" type="text"></label><button class="btn sm" id="netDel" style="color:var(--danger)">Delete surface</button></div>
@@ -3516,6 +3516,7 @@ function lzSend(bytes){
     if(ch.properties.write&&ch.writeValueWithResponse)await ch.writeValueWithResponse(bytes);
     else if(ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(bytes);
     else throw new Error('No supported Bluetooth write mode. Reconnect in Chrome or Edge.');
+    lzNote('sent    ',bytes);
     return ch===LZ.ch;
   }).catch(e=>{
     if(ch===LZ.ch){
@@ -3526,7 +3527,13 @@ function lzSend(bytes){
   });
   return LZ.q;
 }
-const lzLaserOn=()=>lzSend(lzFrame(0x41)),lzLaserOff=()=>lzSend(lzFrame(0x42));
+// Auto-sync makes the laser report presses on its own button. A PLR 50 C sent none after a dot command, so ask again after each command.
+const lzSync=()=>lzSend(lzFrame(0x55,[1,0])),lzLaserOn=()=>{lzSend(lzFrame(0x41));return lzSync()},lzLaserOff=()=>{lzSend(lzFrame(0x42));return lzSync()};
+// The last messages both ways, shown under "Messages from the laser".
+function lzNote(dir,bytes){
+  const hex=[...bytes].map(x=>x.toString(16).padStart(2,'0')).join(' ');
+  LZ.log=[`${new Date().toLocaleTimeString('en-GB')}  ${dir}  ${hex}`,...(LZ.log||[])].slice(0,60);$('lzLog').textContent=LZ.log.join('\n');
+}
 function lzUI(){
   const on=LZ.ok;$('lzConnect').textContent=on?'Disconnect':(LZ.dev?'Reconnect laser':'Connect laser');
   $('lzBar').style.display=on?'flex':'none';
@@ -3548,9 +3555,15 @@ async function lzConnect(){
     LZ.dev.removeEventListener('gattserverdisconnected',lzGone);LZ.dev.addEventListener('gattserverdisconnected',lzGone);
     const srv=await LZ.dev.gatt.connect(),svc=await srv.getPrimaryService(LZ_SVC);LZ.ch=await svc.getCharacteristic(LZ_CHR);
     LZ.ch.addEventListener('characteristicvaluechanged',lzOnEvent);await LZ.ch.startNotifications();
-    if(!await lzSend(lzFrame(0x55,[1,0]))){lzReset();return} // auto-sync must be sent before reporting a connection
-    LZ.ok=true;lzMsg('Connected to '+LZ.dev.name+'. Aim the dot and press Measure.');lzUI();if(LZ.keep)lzLaserOn();
-  }catch(e){window.cotaDesktop?.hideLasers();lzReset();lzMsg(!LZ.dev&&e.name==='NotFoundError'?'No laser chosen.':'Could not connect. '+(e.message||e),true)}
+    if(!await lzSync()){lzReset();return} // auto-sync must be sent before reporting a connection
+    LZ.ok=true;LZ.viaApp=false;lzMsg('Connected to '+LZ.dev.name+'. Press the button on the laser, or Measure here.');lzUI(); // no dot command here: it can silence the laser's own button
+  }catch(e){
+    window.cotaDesktop?.hideLasers();lzReset();
+    if(LZ.dev&&/unsupported device/i.test(e.message)){   // the Mac's own pairing, listed under the laser's name: it has no readings, so never try it again
+      window.cotaDesktop?.notALaser?.();LZ.dev=null;lzUI();
+      return lzMsg('That was this computer’s own pairing, not the laser itself. Close other apps and browser tabs that use the laser, then press Connect laser again.',true);
+    }
+    lzMsg(!LZ.dev&&e.name==='NotFoundError'?'No laser chosen.':'Could not connect. '+(e.message||e),true)}
 }
 function lzReset(){
   lzFinish();clearTimeout(LZ.dotTimer);
@@ -3562,10 +3575,10 @@ function lzReset(){
 function lzGone(){lzReset();lzMsg('Laser disconnected. Press Reconnect laser.',true)}
 function lzOnEvent(ev){lzHandle(ev.target.value)}
 function lzHandle(dv){
-  const b=[];for(let i=0;i<dv.byteLength;i++)b.push(dv.getUint8(i));LZ.raw=b.map(x=>x.toString(16).padStart(2,'0')).join('');
+  const b=[];for(let i=0;i<dv.byteLength;i++)b.push(dv.getUint8(i));LZ.raw=b.map(x=>x.toString(16).padStart(2,'0')).join('');lzNote('received',b);
   if(b.length===3&&b[0]===0&&b[1]===0)return;                                        // plain OK
   if(b[0]===0xC0&&b[1]===0x55&&b.length>=11){                                       // container: the device's own button
-    const t=readContainer(dv);
+    const t=readContainer(dv);if(t)LZ.viaApp=false;
     if(t?.error){lzFinish();lzMsg(t.error,true);lzAfter()}else if(t)lzAccept(t.metres,'device',t.edge,t.tilt,t.length);
     return}
   if(b.length===7&&b[0]===0&&b[1]===4){                                              // answer to our Measure
@@ -3599,6 +3612,7 @@ function lzAccept(m,src,edge,tilt,length,tool=null){   // tool: the name of some
   if(!requested&&LZ.last!=null&&Math.abs(LZ.last-m)<0.0006&&now-LZ.lastAt<(src===LZ.lastSrc?220:1500))return;
   if(!(m>0)||!Number.isFinite(m)){lzMsg('No reading (target too far, too bright or too dark). Aim again.',true);lzAfter();return}
   if(src==='device'&&calibWidth()){if(edge!==2){lzMsg('Set the laser to its rear edge for the width, and press again.',true);return}}
+  else if(src==='device'&&edge!==LZ.ref&&!LZ.off&&!LZ.cal&&!$('calib').open){LZ.ref=edge;lzSave();lzUI()}   // the laser says which edge it used. Only an offset belongs to one edge
   else if(src==='device'&&edge!==LZ.ref){lzMsg(`Button press ignored: the device measured from its ${LZ_REF[edge]}, your setting says ${LZ_REF[LZ.ref]}. Set “Measure from the” to ${LZ_REF[edge]} and press again.`,true);return}
   if($('calib').open){LZ.last=m;LZ.lastAt=now;LZ.lastSrc=src;calibTake(m,tilt,length);lzAfter();return}
   const f=LZ_F[S.unit]||1000,off=tool?tool.offset:LZ.off,laser={metres:m,offsetMm:off,reference:tool?tool.name:LZ_REF[edge],source:src,packet:tool?undefined:LZ.raw,tilt,length};
@@ -3619,10 +3633,10 @@ window.cota={reading({mm,tilt=null,name='another tool',offset=0}={}){
 }};
 function lzAfter(){
   clearTimeout(LZ.dotTimer);
-  if(LZ.keep&&LZ.ok)LZ.dotTimer=setTimeout(()=>{if(LZ.keep&&LZ.ok&&!LZ.busy)lzLaserOn()},350);
+  if(LZ.ok&&LZ.viaApp)LZ.dotTimer=setTimeout(()=>{if(LZ.ok&&!LZ.busy)LZ.keep?lzLaserOn():lzSync()},350);   // after a press on the laser itself, leave it alone
 }
 function lzMeasure(){
-  if(!LZ.ok||LZ.busy||(NET().locked&&!$('calib').open))return;LZ.pending=shotTarget();LZ.busy=true;LZ.forCal=$('calib').open;lzMsg('Measuring…');
+  if(!LZ.ok||LZ.busy||(NET().locked&&!$('calib').open))return;LZ.pending=shotTarget();LZ.busy=LZ.viaApp=true;LZ.forCal=$('calib').open;lzMsg('Measuring…');
   $('lzMeasure').disabled=$('calibShoot').disabled=true;$('lzMeasure').textContent=$('calibShoot').textContent='Measuring…';
   clearTimeout(LZ.dotTimer);
   LZ.timer=setTimeout(()=>{lzFinish();lzMsg('No reading received. Try Measure again or disconnect and reconnect the laser.',true)},6000);
