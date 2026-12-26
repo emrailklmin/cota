@@ -10,7 +10,7 @@ def code(t, form=False):
 
 cells = []
 cells.append(md("""
-# Room photos → 3D point cloud (VGGT, GPU)
+# Room photos → 3D point cloud (VGGT or VGGT-Omega, GPU)
 
 Upload photos of a room, get back a cleaned **PLY point cloud** that you can import into the Cota app (Scan tab) and size with the **Verify** tab.
 
@@ -20,9 +20,11 @@ Upload photos of a room, get back a cleaned **PLY point cloud** that you can imp
 
 **What you get:** the shape of the room, floor at z = 0, walls along x/y. The **size is arbitrary** (a photo model has no real scale): fix it in the app's Verify tab with a few laser readings.
 
-**Licence:** the original `facebook/VGGT-1B` weights are for non‑commercial use. For paid work use the commercial checkpoint (`facebook/VGGT-1B-Commercial`, needs approval on Hugging Face) or check the licence in the [VGGT repo](https://github.com/facebookresearch/vggt) first.
+**Two photo models:** `VGGT` works straight away. `VGGT-Omega` (2026) scores better on rooms, but you have to ask for access first: open [facebook/VGGT-Omega](https://huggingface.co/facebook/VGGT-Omega), accept the terms, make a *read* token in your Hugging Face settings, and save it in Colab under the key icon on the left as `HF_TOKEN` (switch on notebook access). Choose `both` to run the two on the same photos and compare them.
 
-**Not yet run on real photos by the author of this notebook.** The cleanup, alignment and scoring code is tested on a synthetic room; the model call follows the VGGT README, so check it against the repo if something errors.
+**Licence:** VGGT-Omega and the 3D labels (Utonia) are for non-commercial use only. The original `facebook/VGGT-1B` weights are for non‑commercial use. For paid work use the commercial checkpoint (`facebook/VGGT-1B-Commercial`, needs approval on Hugging Face) or check the licence in the [VGGT repo](https://github.com/facebookresearch/vggt) first.
+
+**Not yet run on real photos by the author of this notebook.** The cleanup, alignment and scoring code is tested on a synthetic room; the model calls follow the README of each model, so check them there if something errors.
 """))
 cells.append(code("""
 #@title 1 · Install (≈1–2 min)
@@ -30,8 +32,10 @@ import os, sys, subprocess
 !nvidia-smi --query-gpu=name,memory.total --format=csv
 if not os.path.exists('/content/vggt'):
     !git clone -q https://github.com/facebookresearch/vggt /content/vggt
+if not os.path.exists('/content/vggt-omega'):
+    !git clone -q https://github.com/facebookresearch/vggt-omega /content/vggt-omega
 !pip install -q huggingface_hub safetensors einops opencv-python-headless pillow pillow-heif scipy matplotlib transformers
-sys.path.insert(0, '/content/vggt')
+sys.path[:0] = ['/content/vggt', '/content/vggt-omega']
 print('ready')
 """, form=True))
 cells.append(code("""
@@ -40,14 +44,15 @@ PHOTO_SOURCE = "upload"  #@param ["upload", "archive", "drive_folder", "colab_fo
 ARCHIVE = ""  #@param {type:"string"}
 DRIVE_FOLDER = "/content/drive/MyDrive/room_photos"  #@param {type:"string"}
 COLAB_FOLDER = "/content/photos"  #@param {type:"string"}
-MODEL_ID = "facebook/VGGT-1B"  #@param ["facebook/VGGT-1B", "facebook/VGGT-1B-Commercial"]
+MODEL = "VGGT"  #@param ["VGGT", "VGGT-Omega", "both", "VGGT commercial"]
 MAX_IMAGES = 0  #@param {type:"integer"}
 CONFIDENCE_KEEP = 0.7  #@param {type:"slider", min:0.3, max:1.0, step:0.05}
 VOXEL_FRACTION = 0.004  #@param {type:"number"}
 GROUP_PHOTOS = "auto"  #@param ["auto", "always", "never"]
 GROUPING_EFFORT = "normal"  #@param ["quick", "normal", "thorough"]
 MAX_ROOMS = 3  #@param {type:"integer"}
-LABEL_SURFACES = True  #@param {type:"boolean"}
+LABELS_FROM = "photos"  #@param ["photos", "3D shape", "off"]
+ROOM_HEIGHT = 2.4  #@param {type:"number"}
 LABEL_MODEL = "openmmlab/upernet-convnext-small"  #@param ["openmmlab/upernet-convnext-small", "nvidia/segformer-b2-finetuned-ade-512-512"]
 PLANE_FIT = "both"  #@param ["off", "on", "both"]
 PLANE_TOLERANCE = 0.004  #@param {type:"number"}
@@ -60,9 +65,12 @@ PLANE_TOLERANCE = 0.004  #@param {type:"number"}
 #                    It is unpacked here in Colab, so you never have to unpack anything on your own computer.
 # MAX_IMAGES 0 = choose from GPU memory. CONFIDENCE_KEEP = share of the most certain points to keep.
 # GROUP_PHOTOS: finds which photos overlap (cheaply: it does not compare every pair), splits them into groups (e.g. separate rooms), and keeps the best photos of each group. One cloud per group (up to MAX_ROOMS). auto = only when you have more photos than the GPU can take at once (otherwise all your photos are used as they are); always = also for small sets; never = just take evenly spaced photos by file name. If the grouping finds no usable overlap it is ignored and the photos are used as they are. GROUPING_EFFORT: how many comparisons it may spend: quick 4 per photo, normal 8, thorough 20.
-# LABEL_SURFACES (optional): a second model labels every point as wall, floor, ceiling, door, window or furniture/other. Cota uses it to pick door and window corners and to measure only between real walls.
+# MODEL: VGGT = the first one, no sign-in. VGGT-Omega = newer, needs access (see the top of this notebook). both = run the two on the same photos, one cloud each, so you can compare them with your laser in Cota.
+# LABELS_FROM (optional): marks every point as wall, floor, ceiling, door, window or furniture/other. Cota uses it to pick door and window corners and to measure only between real walls.
+#   photos   = a model looks at each photo.   3D shape = Utonia, a Point Transformer V3, looks at the finished cloud. If it can't run here, the photo labels are used.
+# ROOM_HEIGHT: your room's height in metres, roughly. Only the 3D labels need it (a cloud from photos has no real size). It does not set the size of the cloud.
 # LABEL_MODEL: openmmlab/upernet-convnext-small is listed as MIT-licensed; the NVIDIA SegFormer is for research/non-commercial use. Check the licence on Hugging Face before paid work.
-# PLANE_FIT (optional) snaps walls, floor and ceiling onto exact flat planes: off = skip, on = only the snapped cloud, both = save both so you can compare them.
+# PLANE_FIT (optional) snaps walls, floor and ceiling onto exact flat planes (with labels, furniture is never touched): off = skip, on = only the snapped cloud, both = save both so you can compare them.
 # PLANE_TOLERANCE = how thick a wall may look before it counts as one plane, as a fraction of the room's size.
 # VOXEL_FRACTION = thinning, as a fraction of the room's size (0.004 = 4 mm in a 1 m room, 2 cm in a 5 m room).
 """, form=True))
@@ -108,7 +116,8 @@ T0 = time.time()
 mem = torch.cuda.get_device_properties(0).total_memory / 1e9
 paths = list_photos(PHOTO_DIR); assert paths, f'no photos found in {PHOTO_DIR}'
 prepped = prep_photos(paths, '/content/photos_prepped')
-limit = MAX_IMAGES or max_images_for_gpu(mem)
+models = ['VGGT', 'VGGT-Omega'] if MODEL == 'both' else [MODEL]
+limit = MAX_IMAGES or min(max_images_for_gpu(mem, m) for m in models)      # the same photos for every model, or the comparison isn't fair
 groups = None
 if GROUP_PHOTOS == 'always' or (GROUP_PHOTOS == 'auto' and len(prepped) > limit):
     plan = plan_photos(prepped, budget=limit, effort={'quick': 4, 'normal': 8, 'thorough': 20}[GROUPING_EFFORT])
@@ -125,15 +134,30 @@ print(f'{len(paths)} photos found; building {len(groups)} cloud(s) from {[len(g)
 CLOUDS = {}; LABELS = {}                      # file name -> (points, colours), and its labels
 for gi, use in enumerate(groups):
     tag = '' if len(groups) == 1 else f'_room{gi + 1}'
-    out = run_vggt(use, MODEL_ID)
-    lab_maps = segment_labels(out['colors'], LABEL_MODEL) if LABEL_SURFACES else None
-    P, C, info = process(out['points'], out['conf'], out['colors'], out['extrinsic'], keep=CONFIDENCE_KEEP, voxel_frac=VOXEL_FRACTION, labels=lab_maps)
-    L = info['labels']
-    if L is not None: print('labelled points:', {CLASS_NAMES[k]: int((L == k).sum()) for k in CLASS_NAMES if (L == k).any()})
-    if PLANE_FIT != 'on': CLOUDS[f'room_cloud{tag}.ply'] = (P, C); LABELS[f'room_cloud{tag}.ply'] = L
-    if PLANE_FIT in ('on', 'both'):
-        P_pl, plane_info = refine_with_planes(P, PLANE_TOLERANCE)
-        CLOUDS[f'room_cloud_planes{tag}.ply'] = (P_pl, C); LABELS[f'room_cloud_planes{tag}.ply'] = L
+    for model in models:
+        mtag = '_' + MODELS[model]['short'] if len(models) > 1 else ''
+        print(f'--- {model}{tag}')
+        try: out = run_model(use, model)
+        except Exception as e:
+            free_gpu()
+            if model != 'VGGT-Omega': raise
+            print(f'VGGT-Omega did not run: {type(e).__name__}: {str(e)[:300]}')
+            print('If this is about access: see "Two photo models" at the top of this notebook.')
+            if len(models) == 1: raise SystemExit('Fix the above, or set MODEL to "VGGT".')
+            continue
+        free_gpu()
+        lab_maps = segment_labels(out['colors'], LABEL_MODEL) if LABELS_FROM != 'off' else None
+        free_gpu()
+        P, C, info = process(out['points'], out['conf'], out['colors'], out['extrinsic'], keep=CONFIDENCE_KEEP, voxel_frac=VOXEL_FRACTION, labels=lab_maps)
+        L = info['labels']; del out, lab_maps
+        if LABELS_FROM == '3D shape':
+            try: L = labels_3d(P, C, info['cams'], ROOM_HEIGHT, photo=L); print('labels made from the 3D shape (Utonia)')
+            except Exception as e: free_gpu(); print(f'NOTE: the 3D labels did not run ({type(e).__name__}: {str(e)[:200]}). Using the labels from the photos.')
+        if L is not None: print('labelled points:', {CLASS_NAMES[k]: int((L == k).sum()) for k in CLASS_NAMES if (L == k).any()})
+        if PLANE_FIT != 'on': n = f'room_cloud{mtag}{tag}.ply'; CLOUDS[n] = (P, C); LABELS[n] = L
+        if PLANE_FIT in ('on', 'both'):
+            P_pl, plane_info = refine_with_planes(P, PLANE_TOLERANCE, labels=L)
+            n = f'room_cloud_planes{mtag}{tag}.ply'; CLOUDS[n] = (P_pl, C); LABELS[n] = L
 for name, (Pc, Cc) in CLOUDS.items(): write_ply('/content/' + name, Pc, Cc, LABELS.get(name))
 P, C = list(CLOUDS.values())[-1]              # the one scored by default: the last one made
 print(f'done in {time.time()-T0:.0f} s  ->  ' + ', '.join('/content/' + n for n in CLOUDS))
@@ -157,6 +181,7 @@ cells.append(md("""
 ## Then, in the Cota app
 1. **Import scan / CAD** → choose `room_cloud.ply`.
 2. Open **Verify**. Measure each suggested A → B pair with your laser and type the readings in. About 6 readings give a size you can trust, with an error estimate.
+3. Comparing two models? Do this for each cloud, with the **same** laser readings. The one with the smaller error fits your room better.
 
 ---
 ## Optional: score it against a measured room (ground truth)

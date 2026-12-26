@@ -1,6 +1,6 @@
 """Photos of a room -> clean, floor-aligned 3D point cloud (PLY).
 
-Colab-only part: run_vggt() (needs a GPU and the VGGT model).
+Colab-only parts: run_model() (the photo models) and labels_3d() (the 3D labels). They need a GPU.
 Everything else is plain numpy/scipy and is tested on a synthetic room (colab/test_pipeline.py).
 """
 import glob, os, time
@@ -68,34 +68,66 @@ def pick_subset(paths, n):
     idx = np.linspace(0, len(paths) - 1, n).round().astype(int)
     return [paths[i] for i in idx]
 
-def max_images_for_gpu(mem_gb):
-    """Rough rule: about 2.5 photos per GB of GPU memory (a 16 GB T4 managed about 40 in one report)."""
+MODELS = {                                             # the choices in the settings cell
+    "VGGT-Omega": dict(repo="facebook/VGGT-Omega", file="vggt_omega_1b_512.pt", short="omega"),
+    "VGGT": dict(repo="facebook/VGGT-1B", short="vggt"),
+    "VGGT commercial": dict(repo="facebook/VGGT-1B-Commercial", short="vggt"),
+}
+
+def max_images_for_gpu(mem_gb, model="VGGT"):
+    """How many photos fit at once. VGGT: about 2.5 per GB (a 16 GB T4 managed about 40 in one report).
+    VGGT-Omega: 5.93 GiB + 0.0744 GiB per photo, a line through the table in its README, with a fifth of the memory kept free."""
+    if model == "VGGT-Omega": return int(max(8, min(300, (0.8 * mem_gb / 1.0737 - 5.93) / 0.0744)))
     return int(max(8, min(150, 2.5 * mem_gb)))
 
-# ---------------------------------------------------------------- the model (GPU)
+# ---------------------------------------------------------------- the photo models (GPU)
+def run_model(paths, name="VGGT"):
+    return run_vggt_omega(paths) if name == "VGGT-Omega" else run_vggt(paths, MODELS[name]["repo"])
+
 def run_vggt(paths, model_id="facebook/VGGT-1B"):
     import torch
     from vggt.models.vggt import VGGT
     from vggt.utils.load_fn import load_and_preprocess_images
     from vggt.utils.pose_enc import pose_encoding_to_extri_intri
-    dev = "cuda"
     dtype = torch.bfloat16 if torch.cuda.get_device_capability()[0] >= 8 else torch.float16
     t0 = time.time()
-    model = VGGT.from_pretrained(model_id).to(dev).eval()
+    model = VGGT.from_pretrained(model_id).to("cuda").eval()
     print(f"model loaded in {time.time()-t0:.0f}s")
-    imgs = load_and_preprocess_images(paths).to(dev)                    # (S,3,H,W), 0..1
+    imgs = load_and_preprocess_images(paths).to("cuda")                 # (S,3,H,W), 0..1
     t0 = time.time()
     with torch.no_grad(), torch.amp.autocast("cuda", dtype=dtype):
         pred = model(imgs)
-    ext, intr = pose_encoding_to_extri_intri(pred["pose_enc"], imgs.shape[-2:])
-    ext = ext.squeeze(0).float().cpu().numpy(); intr = intr.squeeze(0).float().cpu().numpy()
-    depth = pred["depth"].squeeze(0).float().cpu().numpy()              # (S,H,W,1)
-    conf = pred["depth_conf"].squeeze(0).float().cpu().numpy()          # (S,H,W)
-    colors = imgs.permute(0, 2, 3, 1).float().cpu().numpy()
     print(f"inference {time.time()-t0:.1f}s for {len(paths)} photos")
-    pts = unproject(depth, ext, intr)
-    del model, pred, imgs; torch.cuda.empty_cache()
-    return dict(points=pts, conf=conf, colors=colors, extrinsic=ext, intrinsic=intr)
+    return to_points(pred, imgs, *pose_encoding_to_extri_intri(pred["pose_enc"], imgs.shape[-2:]))
+
+def run_vggt_omega(paths):
+    """The 2026 model. Follows its README: https://github.com/facebookresearch/vggt-omega (non-commercial, access on request)."""
+    import torch
+    from huggingface_hub import hf_hub_download
+    from vggt_omega.models import VGGTOmega
+    from vggt_omega.utils.load_fn import load_and_preprocess_images
+    from vggt_omega.utils.pose_enc import encoding_to_camera
+    t0 = time.time(); m = MODELS["VGGT-Omega"]
+    weights = torch.load(hf_hub_download(m["repo"], m["file"]), map_location="cpu", mmap=True)
+    model = VGGTOmega(); model.load_state_dict(weights); del weights
+    model = model.to("cuda").eval()
+    print(f"model loaded in {time.time()-t0:.0f}s")
+    imgs = load_and_preprocess_images(paths, image_resolution=512).to("cuda")
+    t0 = time.time()
+    with torch.inference_mode(): pred = model(imgs)
+    print(f"inference {time.time()-t0:.1f}s for {len(paths)} photos")
+    return to_points(pred, imgs, *encoding_to_camera(pred["pose_enc"], imgs.shape[-2:]))
+
+def to_points(pred, imgs, ext, intr):
+    """Both models answer in the same form: depth and certainty per pixel, and a camera (world to camera, OpenCV) per photo."""
+    npy = lambda t: t.squeeze(0).float().cpu().numpy()
+    ext, intr, depth, conf = npy(ext), npy(intr), npy(pred["depth"]), npy(pred["depth_conf"])      # depth (S,H,W,1), conf (S,H,W)
+    colors = imgs.permute(0, 2, 3, 1).float().cpu().numpy()
+    return dict(points=unproject(depth, ext, intr), conf=conf, colors=colors, extrinsic=ext, intrinsic=intr)
+
+def free_gpu():
+    import gc, torch
+    gc.collect(); torch.cuda.empty_cache()
 
 def unproject(depth, ext, intr):
     """depth (S,H,W[,1]) + camera (world->cam 3x4, 3x3 intrinsics) -> world points (S,H,W,3). Plain numpy."""
@@ -143,6 +175,92 @@ def segment_labels(colors, model_id="openmmlab/upernet-convnext-small", batch=4)
         out[i:i + len(ims)] = lut[np.clip(seg, 0, len(lut) - 1)]
     del model; torch.cuda.empty_cache()
     return out
+
+# ---------------------------------------------------------------- labels from the 3D shape itself (Utonia, a Point Transformer V3)
+SCANNET20 = ("wall", "floor", "cabinet", "bed", "chair", "sofa", "table", "door", "window", "bookshelf", "picture", "counter", "desk",
+             "curtain", "refrigerator", "shower curtain", "toilet", "sink", "bathtub", "otherfurniture")      # the order its ready-made head answers in
+SCANNET_TO_CLASS = np.array([{"wall": 1, "floor": 2, "door": 4, "window": 5}.get(n, 6) for n in SCANNET20], np.uint8)
+
+def segment_csr(src, indptr, out=None, reduce="sum"):
+    """The only function Utonia uses from torch_scatter, which has to be built for the exact PyTorch version."""
+    import torch
+    n = len(indptr) - 1; count = indptr[1:] - indptr[:-1]
+    idx = torch.repeat_interleave(torch.arange(n, device=src.device), count)
+    if reduce in ("max", "min"):
+        return src.new_zeros((n, *src.shape[1:])).scatter_reduce_(0, idx.view(-1, *[1] * (src.dim() - 1)).expand_as(src), src, "a" + reduce, include_self=False)
+    total = src.new_zeros((n, *src.shape[1:])).index_add_(0, idx, src)
+    return total if reduce == "sum" else total / count.clamp(min=1).view(-1, *[1] * (src.dim() - 1)).to(src.dtype)
+
+def install_utonia(folder="/content/Utonia"):
+    """Returns the utonia module. Raises if this Colab cannot run it."""
+    import importlib, subprocess, sys, types, torch
+    pip = lambda *a: subprocess.run([sys.executable, "-m", "pip", "install", "-q", *a], capture_output=True).returncode == 0
+    if not os.path.isdir(folder): subprocess.run(["git", "clone", "-q", "--depth", "1", "https://github.com/Pointcept/Utonia", folder], check=True)
+    if folder not in sys.path: sys.path.insert(0, folder)
+    pip("addict", "timm", "packaging")
+    try: importlib.import_module("torch_scatter")
+    except Exception: m = types.ModuleType("torch_scatter"); m.segment_csr = segment_csr; sys.modules["torch_scatter"] = m
+    def spconv_works():
+        importlib.invalidate_caches()
+        for k in [k for k in sys.modules if k.split(".")[0] in ("spconv", "cumm")]: del sys.modules[k]
+        try: importlib.import_module("spconv.pytorch"); return True
+        except Exception: return False
+    if not spconv_works():
+        own = "cu" + (torch.version.cuda or "").replace(".", "")
+        for v in dict.fromkeys([own, "cu126", "cu124", "cu121"]):
+            if pip("spconv-" + v) and spconv_works(): break
+        else: raise RuntimeError("spconv does not run with this Colab's Python and CUDA")
+    return importlib.import_module("utonia")
+
+def all_normals(P, k=20, towards=None):
+    """A direction for every point, turned to the side the photos were taken from."""
+    tree = cKDTree(P); N = np.empty_like(P)
+    for a in range(0, len(P), 50000):
+        _, nb = tree.query(P[a:a + 50000], k=k); X = P[nb] - P[nb].mean(1, keepdims=True)
+        N[a:a + 50000] = np.linalg.eigh(np.einsum("nki,nkj->nij", X, X))[1][:, :, 0]
+    if towards is not None:
+        cams = np.asarray(towards); see = cams[cKDTree(cams).query(P)[1]] - P
+        N[(N * see).sum(1) < 0] *= -1
+    return N
+
+def find_ceiling(P, N, cell=40):
+    """True for the points of a ceiling: a level surface in the upper part, spread over at least a third of the floor area."""
+    z = P[:, 2]; top = np.quantile(z, 0.995); level = np.abs(N[:, 2]) > 0.85; none = np.zeros(len(P), bool)
+    high = level & (z > 0.6 * top)
+    if high.sum() < 100: return none
+    hist, edges = np.histogram(z[high], bins=60, range=(0.6 * top, 1.02 * top)); k = int(hist.argmax()); h = 0.5 * (edges[k] + edges[k + 1])
+    on = np.abs(z - h) < 0.03 * top
+    lo, hi = np.quantile(P[:, :2], [0.01, 0.99], axis=0); area = lambda m: len(np.unique(np.clip((P[m, :2] - lo) / (hi - lo) * cell, 0, cell - 1).astype(int) @ [cell, 1]))
+    return on & level if area(on & level) >= area(np.ones(len(P), bool)) / 3 else none
+
+def merge_labels(L3, P, N, photo=None):
+    """The 3D model has never been taught ceilings, so those come from the shape of the room and, higher up, from the photos."""
+    L = L3.copy(); L[find_ceiling(P, N)] = 3
+    if photo is not None: L[(photo == 3) & (P[:, 2] > 0.7 * np.quantile(P[:, 2], 0.995))] = 3
+    return L
+
+def labels_3d(P, C, cams=None, room_height=2.4, photo=None):
+    """Label an aligned cloud (floor at z = 0). The model was taught in metres, so the cloud is first brought to about the right size."""
+    import torch
+    utonia = install_utonia(); N = all_normals(P, towards=cams)
+    size = room_height / np.quantile(P[:, 2], 0.995)
+    plain = dict(enc_patch_size=[1024] * 5, enable_flash=False)                     # works without FlashAttention, as in Utonia's own demo
+    model = utonia.load("utonia", repo_id="Pointcept/Utonia", custom_config=plain).to("cuda").eval()
+    ck = utonia.load("utonia_linear_prob_head_sc", repo_id="Pointcept/Utonia", ckpt_only=True)
+    head = torch.nn.Linear(ck["config"]["backbone_out_channels"], ck["config"]["num_classes"]).to("cuda")
+    head.load_state_dict({k.replace("seg_head.", ""): v for k, v in ck["state_dict"].items()})
+    pt = utonia.transform.default(0.5)(dict(coord=(P * size).astype(np.float32), color=(C * 255).astype(np.float32), normal=N.astype(np.float32)))
+    back = pt["inverse"].cpu().numpy().reshape(-1)                                  # thinned point for every point of ours
+    pt = {k: v.cuda() if isinstance(v, torch.Tensor) else v for k, v in pt.items()}
+    with torch.inference_mode():
+        pt = model(pt)
+        while "pooling_parent" in pt.keys():
+            parent, inv = pt.pop("pooling_parent"), pt.pop("pooling_inverse")
+            parent.feat = torch.cat([parent.feat, pt.feat[inv]], dim=-1); pt = parent
+        found = head(pt.feat).argmax(-1).cpu().numpy()
+    del model, head, pt; free_gpu()
+    assert len(back) == len(P) and back.max() < len(found), "Utonia answered in an unexpected form"
+    return merge_labels(SCANNET_TO_CLASS[found[back]], P, N, photo)
 
 # ---------------------------------------------------------------- cloud cleanup
 def points_to_cloud(points, conf, colors, keep=0.7, labels=None):
@@ -295,8 +413,12 @@ def room_box(planes):
         if len(off) >= 2: dims[name] = off[-1] - off[0]
     return dims
 
-def refine_with_planes(P, tol_frac=0.004, verbose=True):
-    """Optional step after process(): returns the snapped cloud and a small report. `tol_frac` is the plane thickness as a share of the room's size."""
+def refine_with_planes(P, tol_frac=0.004, verbose=True, labels=None):
+    """Optional step after process(): returns the snapped cloud and a small report. `tol_frac` is the plane thickness as a share of the room's size.
+    With labels, only walls, floor and ceiling are used and moved, so a table top or cupboard door can't be taken for a wall."""
+    if labels is not None and np.isin(labels, (1, 2, 3)).sum() > 1000:
+        m = np.isin(labels, (1, 2, 3)); Q = P.copy(); Q[m], info = refine_with_planes(P[m], tol_frac, verbose)
+        return Q, info
     size = np.linalg.norm(np.quantile(P, 0.99, 0) - np.quantile(P, 0.01, 0)); tol = tol_frac * size
     planes = square_up_planes(detect_planes(P, tol), P, tol)
     if not planes:
@@ -343,7 +465,8 @@ def process(points, conf, colors, extrinsic, keep=0.7, voxel_frac=0.004, verbose
         P, C, L = voxel_downsample(P, C, voxel_frac * diag, L); P, C, L = remove_outliers(P, C, L=L)
     up = camera_up(extrinsic); P, tr = align_room(P, up, camera_centres(extrinsic))
     ext = P.max(0) - P.min(0)
-    info = dict(points=len(P), size=ext, labels=L, note="Size is arbitrary until you verify it with laser readings.")
+    cams = camera_centres(extrinsic) @ tr[0].T - [0, 0, tr[1]] - tr[2]                # where the photos were taken, in the aligned room
+    info = dict(points=len(P), size=ext, labels=L, cams=cams, note="Size is arbitrary until you verify it with laser readings.")
     if verbose: print(f"{len(P):,} points, model size {ext[0]:.3f} x {ext[1]:.3f} x {ext[2]:.3f} (arbitrary units)")
     return P, C, info
 
