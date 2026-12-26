@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {solveNetwork, tiltHeight, nextStationRow, calibratedCopy, readLengths, lengthError, scaleCalibration} from '../survey.js';
+import {solveNetwork, tiltHeight, nextStationRow, calibratedCopy, keepPlaces, readLengths, lengthError, scaleCalibration} from '../survey.js';
 import {identityPose, movePoint, register} from '../registration.js';
 import {readContainer} from '../laser.js';
 
@@ -171,4 +171,35 @@ test('horizontal length and beam length give the same place, and the height is n
   near(Math.hypot(solveNetwork(N,3).sol.get('1').x,solveNetwork(N,3).sol.get('1').y),r.length*1000,1e-3);
   const c=calibratedCopy(N,'copy');c.cal.lengths.push({a:'A',b:'1',d:Math.hypot(r.length*1000,4000)});
   near(solveNetwork(c,3).errors.get(1),0,.01);
+});
+
+test('each spot keeps its own place, also between stations that do not lie along A–B',()=>{
+  const N=fixture();N.dists=N.dists.filter(e=>!(e.a==='C'&&e.b==='1')&&!(e.a==='A'&&e.b==='2'));   // 1 from A and B, 2 from B and C
+  let s=solveNetwork(N,3);keepPlaces(N,s.sol);
+  const start=new Map([...s.sol].map(([id,p])=>[id,[p.x,p.y]])),same=(sol,ids)=>ids.forEach(id=>{near(sol.get(id).x,start.get(id)[0],1e-3);near(sol.get(id).y,start.get(id)[1],1e-3)});
+  for(const [id,rest] of [['1',['C','2']],['2',['C','1']]]){
+    const M=structuredClone(N),t=s.sol.get(id).two;M.pick[id]={p:t.p,q:t.q,left:!t.left,set:true};
+    const m=solveNetwork(M,3);near(m.sol.get(id).x,t.alt[0],1e-3);near(m.sol.get(id).y,t.alt[1],1e-3);
+    assert.equal(m.sol.get(id).two.by,'you');same(m.sol,rest);assert.equal(m.res.size,0);
+  }
+  N.side='right';same(solveNetwork(N,3).sol,['1','2','C']);   // the old default no longer moves anything
+});
+test('a new spot goes beside its neighbour, one that was moved stays, and a saved left/right choice is kept',()=>{
+  const at={1:[1000,-2000],2:[2000,-2100],3:[3000,-1900]},N={nodes:[...'AB'].map(id=>({id,label:id,kind:'station',z:0})),flip:{},pick:{},pids:{},side:'left',dists:[{a:'A',b:'B',d:9000}]};
+  const add=id=>{N.nodes.push({id,label:id,kind:'point',z:null});for(const [s,x] of [['A',0],['B',9000]])N.dists.push({a:s,b:id,d:Math.hypot(at[id][0]-x,at[id][1])});
+    keepPlaces(N,solveNetwork(N,3).sol);N.pids[id]=+id};
+  add('1');near(solveNetwork(N,3).sol.get('1').y,2000,1e-3);
+  N.pick[1].left=false;N.pick[1].set=true;add('2');add('3');
+  const s=solveNetwork(N,3).sol;for(const id of '123')near(s.get(id).y,at[id][1],1e-3);
+  const old=fixture();old.dists=old.dists.filter(e=>e.a!=='C'&&e.b!=='C');old.flip[2]=true;keepPlaces(old,solveNetwork(old,3).sol);
+  old.flip={};near(solveNetwork(old,3).sol.get('2').y,-2400,1e-3);near(solveNetwork(old,3).sol.get('1').y,2400,1e-3);
+});
+test('your choice wins over a third reading and an angle, and says when they disagree',()=>{
+  const N=fixture();keepPlaces(N,solveNetwork(N,3).sol);
+  assert.equal(solveNetwork(N,3).sol.get('1').two.by,'third');
+  N.dists=N.dists.filter(e=>!(e.a==='C'&&e.b==='1'));N.dists.find(e=>e.a==='A'&&e.b==='1').turn=-50;   // the angle says left
+  assert.equal(solveNetwork(N,3).sol.get('1').two.by,'angle');
+  N.pick[1]={p:'A',q:'B',left:false,set:true};
+  const p=solveNetwork(N,3).sol.get('1');near(p.y,-2400,1e-3);assert.equal(p.two.by,'you');assert.ok(p.two.against);
+  delete N.pick[1];near(solveNetwork(N,3).sol.get('1').y,2400,1e-3);
 });

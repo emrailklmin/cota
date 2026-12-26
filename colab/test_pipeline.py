@@ -165,4 +165,45 @@ pw = Pl[Ll == 1]; dwall = np.minimum.reduce([pw[:, 0], truth[0] - pw[:, 0], pw[:
 check("wall-labelled points really are on a wall", pw.shape[0] > 100 and np.quantile(dwall, 0.95) < 0.03 * truth[0], f"95% within {np.quantile(dwall,0.95):.3f}")
 path2 = os.path.join(tempfile.mkdtemp(), "l.ply"); rp.write_ply(path2, Pl, Cl, Ll); P2, C2, L2 = rp.read_ply(path2, with_labels=True)
 check("PLY round trip keeps the labels", L2 is not None and (L2 == Ll).all() and len(P2) == len(Pl))
+
+# 12 camera positions in the aligned room (used to turn normals towards the camera)
+cam_z = infl["cams"][:, 2] / scale
+check("camera positions follow the alignment", np.abs(cam_z - 1.5).max() < 0.05 and (infl["cams"][:, :2] > 0).all() and (infl["cams"][:, :2] < e2[:2]).all(), f"heights {cam_z.min():.2f}-{cam_z.max():.2f} m, true 1.5")
+
+# 13 normals: at right angles to the surface and facing the cameras
+N = rp.all_normals(Pl, towards=infl["cams"])
+mid = lambda m: m & (np.abs(Pl[:, 0] - truth[0] / 2) < 0.3 * truth[0]) & (np.abs(Pl[:, 1] - truth[1] / 2) < 0.3 * truth[1])
+check("normals point into the room", np.median(N[mid(Ll == 2), 2]) > 0.98 and np.median(N[mid(Ll == 3), 2]) < -0.98, f"floor {np.median(N[mid(Ll == 2), 2]):.3f}, ceiling {np.median(N[mid(Ll == 3), 2]):.3f}")
+
+# 14 ceilings, which the 3D model does not know
+cl = rp.find_ceiling(Pl, N); real = Ll == 3
+check("find_ceiling finds the ceiling", (cl & real).sum() > 0.9 * real.sum() and (cl & ~real).sum() < 0.05 * real.sum(), f"{(cl & real).sum()} of {real.sum()}, {(cl & ~real).sum()} wrong")
+top = np.quantile(Pl[:, 2], 0.995); shelf = (Pl[:, 2] < 0.7 * top) | (Pl[:, 0] < 0.15 * truth[0])
+check("no ceiling in the photos: a small high shelf is not called one", rp.find_ceiling(Pl[shelf], N[shelf]).sum() == 0)
+as3d = np.where(Ll == 3, 6, Ll).astype(np.uint8)
+check("merge_labels puts the ceiling back and leaves the rest", (rp.merge_labels(as3d, Pl, N) == Ll).mean() > 0.97)
+check("Utonia's 20 names map to ours", len(rp.SCANNET20) == 20 and [int(rp.SCANNET_TO_CLASS[rp.SCANNET20.index(n)]) for n in ("wall", "floor", "door", "window", "sofa")] == [1, 2, 4, 5, 6])
+
+# 15 planes with labels: a big cupboard front close to a wall must not be moved
+rs = np.random.default_rng(8); n_ = 15000
+cup = np.stack([np.full(n_, 0.35 * truth[0]), rs.random(n_) * truth[1], rs.random(n_) * 0.9 * truth[2]], 1) + rs.normal(0, 0.004, (n_, 3))
+both_, lab_ = np.vstack([noisy, cup]), np.r_[np.ones(len(noisy), np.uint8), np.full(n_, 6, np.uint8)]
+with_l, inf_l = rp.refine_with_planes(both_, 0.006, False, labels=lab_); without = rp.refine_with_planes(both_, 0.006, False)[0]
+check("with labels, planes leave furniture alone", (with_l[len(noisy):] == cup).all() and np.abs(without[len(noisy):] - cup).max() > 1e-4)
+check("with labels, the walls still become flat", thickness(with_l[:len(noisy)], inf_l["plane_list"], tol_) < 0.05 * th_before)
+check("labels without walls: planes still work", rp.refine_with_planes(noisy, 0.006, False, labels=np.zeros(len(noisy), np.uint8))[1]["planes"] >= 6)
+
+# 16 photo limits per model
+check("photo limits", rp.max_images_for_gpu(16) == 40 and all(5.93 + 0.0744 * rp.max_images_for_gpu(g, "VGGT-Omega") <= g / 1.0737 for g in (16, 24, 42)), str([rp.max_images_for_gpu(g, "VGGT-Omega") for g in (16, 24, 42)]))
+
+# 17 the stand-in for torch_scatter, and both models' answer format (only where PyTorch is installed)
+try: import torch
+except ImportError: print("SKIP  PyTorch checks: PyTorch is not installed here")
+else:
+    x = torch.tensor([[1., 5], [3, 2], [-4, -7], [2, 2], [6, 0]]); ptr = torch.tensor([0, 2, 3, 5])
+    want_ = {"max": [[3, 5], [-4, -7], [6, 2]], "min": [[1, 2], [-4, -7], [2, 0]], "sum": [[4, 7], [-4, -7], [8, 2]], "mean": [[2, 3.5], [-4, -7], [4, 1]]}
+    check("segment_csr gives max, min, sum and mean per group", all(torch.equal(rp.segment_csr(x, ptr, reduce=k), torch.tensor(v, dtype=x.dtype)) for k, v in want_.items()))
+    S = len(exts); t_ = lambda a: torch.tensor(np.asarray(a), dtype=torch.float32)[None]
+    got = rp.to_points(dict(depth=t_(depths), depth_conf=t_(conf)), torch.zeros(S, 3, Hh, Ww), t_(exts), t_(np.tile(Kc, (S, 1, 1))))
+    check("model answers become the right points", np.abs(got["points"] - ptsmap).max() < 1e-3 and got["conf"].shape == (S, Hh, Ww) and got["colors"].shape == (S, Hh, Ww, 3))
 print("\nALL PASSED" if not fails else f"\nFAILED: {fails}"); sys.exit(1 if fails else 0)

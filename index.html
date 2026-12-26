@@ -6,8 +6,8 @@
 <meta name="description" content="Turn a few measurements into a labelled 3D model, and a sheet someone can build from. Everything stays on your device.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%201024%201024%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22gf%22%20x1=%220.22%22%20y1=%220%22%20x2=%220.72%22%20y2=%221%22%3E%3Cstop%20stop-color=%22%23183A3C%22/%3E%3Cstop%20offset=%220.55%22%20stop-color=%22%23102E31%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%230B2327%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d=%22M512%20100H422C306%20100%20247%20100%20191%20141C118%20194%20100%20250%20100%20422V602C100%20774%20118%20830%20191%20883C247%20924%20306%20924%20422%20924H602C718%20924%20777%20924%20833%20883C906%20830%20924%20774%20924%20602V422C924%20250%20906%20194%20833%20141C777%20100%20718%20100%20602%20100Z%22%20fill=%22url(%23gf)%22/%3E%3Cmask%20id=%22f%22%20maskUnits=%22userSpaceOnUse%22%20x=%220%22%20y=%220%22%20width=%221024%22%20height=%221024%22%3E%3Crect%20width=%221024%22%20height=%221024%22%20fill=%22%23fff%22/%3E%3Cg%20stroke=%22%23000%22%20stroke-width=%2234%22%20stroke-linecap=%22round%22%20fill=%22none%22%3E%3Cpath%20d=%22M512%20512V204%22/%3E%3Cpath%20d=%22M512%20512L246%20666%22/%3E%3Cpath%20d=%22M512%20512L778%20666%22/%3E%3C/g%3E%3Ccircle%20cx=%22512%22%20cy=%22512%22%20r=%2296%22%20fill=%22%23000%22/%3E%3C/mask%3E%0A%3Cg%20mask=%22url(%23f)%22%20fill=%22%23F9F3E9%22%3E%3Cpath%20d=%22M512%20204L778%20358V666L512%20820L246%20666V358Z%22/%3E%3C/g%3E%3Ccircle%20cx=%22512%22%20cy=%22512%22%20r=%2262%22%20fill=%22%23F2A93B%22/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./importers.js":"./importers.js?v=b0a37f95","./objects.js":"./objects.js?v=a5b9af09","./survey.js":"./survey.js?v=49ebadd5","./laser.js":"./laser.js?v=91952f5f","./calibrate.js":"./calibrate.js?v=043393e6","./registration.js":"./registration.js?v=cc0de23e","./history.js":"./history.js?v=6748d95c","./triangulate.js":"./triangulate.js?v=f844764b","./matrix.js":"./matrix.js?v=3365ce50","./store.js":"./store.js?v=e7471a89","./merge.js":"./merge.js?v=454c72f2"}}</script>
-<link rel="stylesheet" href="./app.css?v=95aaae67">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","./importers.js":"./importers.js?v=b0a37f95","./objects.js":"./objects.js?v=a5b9af09","./survey.js":"./survey.js?v=d1275abc","./laser.js":"./laser.js?v=91952f5f","./calibrate.js":"./calibrate.js?v=043393e6","./registration.js":"./registration.js?v=cc0de23e","./history.js":"./history.js?v=6748d95c","./triangulate.js":"./triangulate.js?v=f844764b","./matrix.js":"./matrix.js?v=3365ce50","./store.js":"./store.js?v=64d0aa9e","./merge.js":"./merge.js?v=454c72f2"}}</script>
+<link rel="stylesheet" href="./app.css?v=7bdf3c7f">
 </head>
 <body>
 <div id="app">
@@ -123,18 +123,14 @@
     <div class="card" id="netSetup"><h4>Reference points (stations)</h4>
       <div class="row" id="netChips"></div>
       <div id="netReferences"></div>
-      <div class="row"><label class="field"><span>Distance A to B (<span id="netUnit"></span>)</span><input id="netL" type="number" step="any" inputmode="decimal" placeholder="measure it once"></label>
-        <label class="field"><span>Default side facing A → B</span><select id="netSide"><option value="left">Left</option><option value="right">Right</option></select></label></div>
-      <p class="hint" style="margin:0">Stand at A and look toward B. Changing the default mirrors the layout. Use Place rows to put markings on both sides.</p>
-      <div class="row sp" id="netPlacement" hidden>
-        <span id="netSideCount" class="hint"></span><button class="btn sm" id="netRows">Place rows…</button>
-      </div>
+      <div class="row"><label class="field"><span>Distance A to B (<span id="netUnit"></span>)</span><input id="netL" type="number" step="any" inputmode="decimal" placeholder="measure it once"></label></div>
+      <div class="row sp"><span class="hint" style="flex:1">Two distances fit two places. Is a spot in the wrong one? Click it on the map, then its hollow dot.</span><button class="btn sm" id="netMirror" title="Turn the whole layout over, stations too">Mirror all</button></div>
     </div>
     <div class="card" id="netSheet"><div class="row" style="justify-content:space-between;margin-bottom:4px"><h4 style="margin:0">Measurement sheet</h4><button class="btn sm" id="netDir"></button></div>
       <div class="row" id="walkMode"><label class="hint"><input type="checkbox" id="netRepeat"> Re-measure every row, including filled cells</label></div>
       <p class="hint" id="walkHint" style="margin:0 0 6px">Choose a station or column heading to start at its first empty cell. The arrow shows the direction. Each laser reading or <b>Enter</b> moves to the next empty cell. Press Enter on a blank cell to skip it. The bottom row adds a spot.</p>
       <div class="sheetScroll"><table id="netTbl"><thead></thead><tbody></tbody></table></div></div>
-    <div class="row" style="margin-bottom:0"><span class="hint" style="flex:1">Map from above</span><button class="btn sm" id="netMapRows">Place rows…</button><button class="btn sm" id="netFit">Fit</button></div>
+    <div class="row" style="margin-bottom:0"><span class="hint" style="flex:1">Map from above</span><button class="btn sm" id="netMany" aria-pressed="false" title="Drag a box or click spots. Holding Shift does the same.">Select several</button><button class="btn sm" id="netFit">Fit</button></div>
     <svg id="netMap" viewBox="0 0 340 300" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;cursor:grab"></svg>
     <div class="card" id="netInspect" style="margin-top:10px"></div>
     <div id="netStat" class="hint" style="margin-top:6px"></div>
@@ -327,19 +323,6 @@
 </div>
 </div>
 
-<dialog id="rowLayout" aria-labelledby="rowLayoutTitle">
-  <h2 id="rowLayoutTitle">Place rows on either side of A–B</h2>
-  <p>Look from A toward B. Each pair of distances fits two mirror positions. Choose the side you saw on site.</p>
-  <label class="row">Second row starts at <select id="rowSplit"></select></label>
-  <div id="rowHint" class="hint" aria-live="polite"></div>
-  <svg id="rowPreview" role="img" aria-label="Top view of the proposed positions"></svg>
-  <div id="rowChoices"></div>
-  <div id="rowActions" class="row">
-    <button class="btn" id="rowSwap">Swap sides</button>
-    <button class="btn" id="rowCancel">Cancel</button>
-    <button class="btn primary" id="rowApply">Apply layout</button>
-  </div>
-</dialog>
 <dialog id="calib" aria-labelledby="calibTitle">
   <h2 id="calibTitle">Calibrate on the tripod</h2>
   <p class="hint" style="margin:0 0 8px">Finds how much to add so that every reading starts at the point the tripod turns around.</p>
@@ -408,7 +391,7 @@ import {CSS2DRenderer,CSS2DObject} from './vendor/CSS2DRenderer.js';
 import {ConvexHull} from './vendor/ConvexHull.js';
 import {importFile,loadObject,OBJECT_FORMATS} from './importers.js';
 import {outermost,cornersOf,LENGTHS,ANCHORS,SPOTS,spotOf,familyOf,carry,pinSpot,fitPins,placeAt,standOn,resize,swapUp,boundsOf,scaleObjects,filesOf} from './objects.js';
-import {calibratedCopy,solveNetwork,tiltHeight,nextStationRow,lengthError,readLengths} from './survey.js';
+import {calibratedCopy,solveNetwork,tiltHeight,nextStationRow,lengthError,readLengths, keepPlaces} from './survey.js';
 import {readContainer} from './laser.js';
 import {fitWall,fitFacing,combine,suspect} from './calibrate.js';
 import {identityPose,rotation,movePoint,register} from './registration.js';
@@ -2820,7 +2803,7 @@ for(const ev of ['dragleave','drop'])$('main').addEventListener(ev,()=>['oDrop',
 
 /* ---------- Stations: map a surface from any number of reference points (trilateration) ---------- */
 const ST_COL=['#d97706','#2563eb','#16a34a','#9333ea','#0891b2','#db2777','#65a30d','#b45309'];
-const netDef=()=>({name:'Surface 1',dir:'down',nodes:[{id:'A',kind:'station',label:'A',z:0},{id:'B',kind:'station',label:'B',z:0}],dists:[],side:'left',nextPt:1,pids:{},gSurf:null,gSt:null,cur:'A',sel:null,flip:{}});
+const netDef=()=>({name:'Surface 1',dir:'down',nodes:[{id:'A',kind:'station',label:'A',z:0},{id:'B',kind:'station',label:'B',z:0}],dists:[],side:'left',nextPt:1,pids:{},gSurf:null,gSt:null,cur:'A',sel:null,flip:{},pick:{}});
 const NET=()=>{if(!S.nets){S.nets=[S.net||netDef()];delete S.net}if(S.netCur==null||!S.nets[S.netCur])S.netCur=0;const N=S.nets[S.netCur];if(!N.name)N.name='Surface '+(S.netCur+1);if(!N.dir)N.dir='down';return N};
 let netFocus=null,netLastCell=null,repeatSurface=null;
 function showNetPoint(id){
@@ -2928,7 +2911,7 @@ function netGroups(N){
   if(!N.gSt||!G(N.gSt))N.gSt=mk(N.name+' stations','none');
 }
 function netApply(){   // solve, keep the project's points in step (stable ids), redraw everything
-  const N=NET(),first=!S.points.length&&!cloud;netGroups(N);netSol=netSolve();const keep=new Set();
+  const N=NET(),first=!S.points.length&&!cloud;netGroups(N);netSol=netSolve();if(!N.locked){keepPlaces(N,netSol.sol);netSol=netSolve()}const keep=new Set();
   const up=(id,label,g,x,y,z)=>{let p=P(id);if(!p){p={id,g,label,x,y,z,tri:true};S.points.push(p)}Object.assign(p,{g,label,x,y,z,tri:true});keep.add(id);nextId=Math.max(nextId,id+1)};
   for(const n of N.nodes){const q=netSol.sol.get(n.id);if(!q)continue;
     const z=q.z;
@@ -3072,7 +3055,7 @@ function renderCalibration(N,solution){
   $('calNew').disabled=!pointsOf().some(n=>solution.sol.has(n.id));
   $('netContinue').hidden=!!cal||$('calNew').disabled;
   if(!cal&&N.from)$('netSource').textContent='Copy of '+N.from+'. '+$('netSource').textContent;
-  for(const id of ['netSide','netRows','netL','netDir','lzMeasure'])$(id).disabled=locked||(id==='lzMeasure'&&LZ.busy);
+  for(const id of ['netMirror','netMany','netL','netDir','lzMeasure'])$(id).disabled=locked||(id==='lzMeasure'&&LZ.busy);
   $('walkMode').hidden=locked;$('walkHint').textContent=locked?
     (cal?'Station readings are locked. Edit Z here or add controls above to update this copy.':'Readings are locked. Select a row to locate a point in 3D.'):
     (N===repeatSurface?'Each shot replaces the targeted reading and advances one row. Check the station and direction.':'Select a station or column to start at its first empty cell. Laser shots and Enter advance to the next empty cell. Blank Enter skips one. The bottom row adds a spot.');
@@ -3153,117 +3136,35 @@ function netMap(sol){
   if(sel&&sol.sol.has(sel.id)){const P0=sol.sol.get(sel.id);
     N.dists.forEach((e,i)=>{if(e.a!==sel.id&&e.b!==sel.id)return;const o2=e.a===sel.id?e.b:e.a,Q=sol.sol.get(o2);if(!Q)return;const c=nodeById(e.a).kind==='station'?stCol(e.a):'#64748b',off=sol.res.has(i);
       o+=`<line x1="${X(P0.x)}" y1="${Y(P0.y)}" x2="${X(Q.x)}" y2="${Y(Q.y)}" stroke="${off?'#dc2626':c}" stroke-width="1.6" ${off?'stroke-dasharray="3 2"':''}/><text x="${(X(P0.x)+X(Q.x))/2}" y="${(Y(P0.y)+Y(Q.y))/2-3}" font-size="9" fill="${off?'#dc2626':c}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${fmt(e.d)}</text>`})}
-  for(const n of pointsOf()){const q=sol.sol.get(n.id);if(!q)continue;const isel=N.sel===n.id,bad=[...sol.res.keys()].some(i=>N.dists[i]&&(N.dists[i].a===n.id||N.dists[i].b===n.id));
+  for(const n of pointsOf()){const q=sol.sol.get(n.id);if(!q)continue;const isel=netMany.size?netMany.has(n.id):N.sel===n.id,bad=[...sol.res.keys()].some(i=>N.dists[i]&&(N.dists[i].a===n.id||N.dists[i].b===n.id));
     o+=`<g data-n="${n.id}" style="cursor:pointer"><circle cx="${X(q.x)}" cy="${Y(q.y)}" r="${isel?9:6.5}" fill="${isel?'rgba(37,99,235,.18)':'transparent'}"/><circle cx="${X(q.x)}" cy="${Y(q.y)}" r="4.8" fill="${height(n)==null?'#fff':col(height(n))}" stroke="${bad?'#dc2626':q.weak?'#b45309':'#0f172a'}" stroke-width="${bad||q.weak?2:1}" ${height(n)==null?'stroke-dasharray="2 1.5"':''}/><text x="${X(q.x)+7}" y="${Y(q.y)-6}" font-size="9.5" font-weight="700" fill="#1e293b" paint-order="stroke" stroke="#fff" stroke-width="3">${esc0(n.label)}</text><title>${esc0(n.label)}: ${N.cal?'calibrated':'±'+fmt(q.sig)+' '+S.unit}, ${q.k} distances${height(n)==null?', height not entered':''}</title></g>`}
   for(const n of stationsOf()){const q=sol.sol.get(n.id);if(!q)continue;const c=stCol(n.id),cur=N.cur===n.id;
     o+=`<g data-n="${n.id}" style="cursor:pointer">${cur?`<circle cx="${X(q.x)}" cy="${Y(q.y)}" r="13" fill="${c}" opacity=".18"/>`:''}<rect x="${X(q.x)-6}" y="${Y(q.y)-6}" width="12" height="12" fill="${c}" stroke="#fff" stroke-width="1.5"/><text x="${X(q.x)+9}" y="${Y(q.y)+4}" font-size="12" font-weight="800" fill="${c}" paint-order="stroke" stroke="#fff" stroke-width="3">${esc0(n.label)}</text></g>`}
+  for(const id of netMany.size?netMany:[N.sel])if(id&&undecided(id)){
+    const q=sol.sol.get(id),[ax,ay]=q.two.alt;   // the other place that fits: click to move there
+    o+=`<g data-alt="${esc0(id)}" style="cursor:pointer"><line x1="${X(q.x)}" y1="${Y(q.y)}" x2="${X(ax)}" y2="${Y(ay)}" stroke="#2563eb" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/><circle cx="${X(ax)}" cy="${Y(ay)}" r="8" fill="transparent"/><circle cx="${X(ax)}" cy="${Y(ay)}" r="5.5" fill="#fff" stroke="#2563eb" stroke-width="1.8"/><text x="${X(ax)+9}" y="${Y(ay)-6}" font-size="9.5" fill="#2563eb" paint-order="stroke" stroke="#fff" stroke-width="3">${esc0(nodeById(id).label)}?</text></g>`}
   svg.innerHTML=o;
 }
-/* Two A/B distances leave a choice of mirror positions. Only offer this choice for
-   independent spots, never for a station or a spot constrained by more readings. */
-function netRowPoints(sol){
-  return pointsOf().filter(n=>{
-    const q=sol.sol.get(n.id),cs=sol.cons.get(n.id);
-    return q&&q.y!==0&&cs.length===2&&cs.every(c=>c.turn==null)&&cs.some(c=>c.o==='A')&&cs.some(c=>c.o==='B');
-  });
+/* Two distances fit two places. Every spot and extra station keeps its own choice between them. */
+let netMany=new Set(),netBoxing=false;
+const canMove=id=>{const t=netSol.sol.get(id)?.two;return !!t&&!NET().locked};
+const undecided=id=>canMove(id)&&!['angle','third'].includes(netSol.sol.get(id).two.by);
+function moveSpots(ids){
+  const N=NET(),was=netSol.sol,old={...(N.pick??={})};ids=ids.filter(canMove);if(!ids.length)return;
+  for(const id of ids){const t=was.get(id).two;N.pick[id]={p:t.p,q:t.q,left:!t.left,set:true}}
+  const now=netSolve().sol,far=(p,x,y)=>Math.hypot(p.x-x,p.y-y);
+  // with more readings the fit can slide straight back: then the readings rule the other place out
+  const no=ids.filter(id=>{const p=now.get(id),q=was.get(id);return !p||far(p,...q.two.alt)>far(p,q.x,q.y)});
+  for(const id of no)if(old[id])N.pick[id]=old[id];else delete N.pick[id];
+  if(no.length)toast((no.length>1?no.length+' spots stay':nodeById(no[0]).label+' stays')+' where the readings put '+(no.length>1?'them.':'it.'));
+  if(no.length<ids.length)netApply();
 }
-function netRowBreak(pts,sol){
-  // A return to the start of the next row can stand out in sheet order.
-  const xs=pts.map(n=>sol.sol.get(n.id).x),steps=xs.slice(1).map((x,i)=>Math.abs(x-xs[i]));
-  const gap=Math.max(...steps),cut=steps.indexOf(gap)+1;
-  const typical=[...steps].sort((a,b)=>a-b)[Math.floor(steps.length/2)];
-  return cut>=2&&pts.length-cut>=2&&gap>3*typical?cut:0;
-}
-let rowPlan=null;
-function netOpenRows(){
-  if(NET().locked)return;
-  const N=NET(),pts=netRowPoints(netSol);
-  if(pts.length<2)return;
-  const left=pts.map(n=>netSol.sol.get(n.id).y>0);
-  const saved=pts.findIndex(n=>n.id===N.rowStart);
-  const change=left.findIndex(v=>v!==left[0]);
-  const gap=netRowBreak(pts,netSol);
-  const cut=saved>0?saved:change>0?change:gap||Math.ceil(pts.length/2);
-  const suggested=saved<1&&change<0&&gap>0;
-  if(suggested)left.fill(!left[0],cut);
-  rowPlan={pts,left,cut,suggested};
-  const split=$('rowSplit');split.replaceChildren();
-  pts.forEach((n,i)=>{if(i)split.add(new Option('Spot '+n.label+(n.tag?' · '+n.tag:''),i))});
-  split.value=String(cut);
-  $('rowLayout').showModal();netPreviewRows();
-}
-const rowColors=['#1769bd','#b5530b'];
-function netPreviewRows(){
-  const {pts,left,cut,suggested}=rowPlan,N=NET();
-  const flip={...N.flip};
-  const defaultLeft=N.side!=='right';
-  pts.forEach((n,i)=>{if(left[i]!==defaultLeft)flip[n.id]=true;else delete flip[n.id]});
-  rowPlan.flip=flip;
-  const sol=netSolve({...N,flip}); // calculate a preview without touching autosave or the 3D points
-  const choices=$('rowChoices');choices.replaceChildren();
-  $('rowHint').textContent=(suggested?'Suggested split based on the gap between spots '+pts[cut-1].label+' and '+pts[cut].label+'. ':'')+
-    (pts.length===pointsOf().length?'':'Only spots placed from A and B alone are included. ')+
-    'Left is above the line in this view.';
-  [0,cut].forEach((start,k)=>{
-    const end=k?pts.length:cut,group=left.slice(start,end);
-    const range=end===start+1?'Spot '+pts[start].label:'Spots '+pts[start].label+'–'+pts[end-1].label;
-    const row=div('rowSide',''),mark=div('',k?'◆':'●');
-    mark.style.color=rowColors[k];row.append(mark);
-    const name=document.createElement('b');name.textContent=range+(group.includes(true)&&group.includes(false)?' (mixed)':'');row.append(name);
-    for(const side of ['Left','Right']){
-      const b=document.createElement('button'),v=side==='Left';
-      b.className='btn';b.textContent=side;b.setAttribute('aria-label',range+' on the '+side.toLowerCase());
-      b.setAttribute('aria-pressed',group.every(x=>x===v));
-      b.onclick=()=>{left.fill(v,start,end);netPreviewRows();choices.children[k].querySelectorAll('button')[v?0:1].focus({preventScroll:true})};
-      row.append(b);
-    }
-    choices.append(row);
-  });
-  netDrawRows(sol);
-}
-function netDrawRows(sol){
-  const {pts,cut}=rowPlan,svg=$('rowPreview'),w=svg.clientWidth;
-  const xy=pts.map(n=>sol.sol.get(n.id)),xs=xy.map(p=>p.x);
-  const lo=Math.min(0,...xs),hi=Math.max(sol.L,...xs),rise=Math.max(...xy.map(p=>Math.abs(p.y)));
-  const scale=Math.min((w-50)/(hi-lo),110/rise),mid=Math.max(68,Math.ceil(rise*scale)+34);
-  const X=x=>w/2+(x-(lo+hi)/2)*scale,Y=y=>mid-y*scale;
-  svg.setAttribute('viewBox',`0 0 ${w} ${mid*2}`);
-  const label=(x,y,t,fill='#334155')=>`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" fill="${fill}" font-size="12" font-weight="600">${esc0(t)}</text>`;
-  const a=X(0),b=X(sol.L),center=(a+b)/2;
-  let html=`<path d="M8 ${mid}H${w-8}" stroke="#94a3b8" stroke-dasharray="4 4"/><path d="M${a} ${mid}H${b}" stroke="#475569"/>`;
-  if(b-a>120)html+=label(center,mid-13,fmt(sol.L)+' '+S.unit+' →');
-  for(const [x,id] of [[a,'A'],[b,'B']]){
-    html+=`<circle cx="${x}" cy="${mid}" r="11" fill="#26394c"/>`+label(x,mid,id,'white');
-  }
-  const used=[];
-  pts.forEach((n,i)=>{
-    const q=xy[i],x=X(q.x),y=Y(q.y),second=i>=cut,color=rowColors[+second];
-    const ty=y+(q.y>0?-16:16),width=String(n.label).length*7+6;
-    html+=`<g fill="${color}"><title>${esc0(n.label+(n.tag?' · '+n.tag:''))}</title>`+
-      (second?`<path d="M${x} ${y-5}l5 5 -5 5 -5 -5z"/>`:`<circle cx="${x}" cy="${y}" r="4.3"/>`)+'</g>';
-    if(x>width/2&&x<w-width/2&&!used.some(t=>Math.abs(ty-t.y)<14&&Math.abs(x-t.x)<(width+t.width)/2)){
-      html+=label(x,ty,n.label,color);used.push({x,y:ty,width});
-    }
-  });
-  svg.innerHTML=html;
-}
-$('netRows').onclick=$('netMapRows').onclick=netOpenRows;
-$('rowSplit').onchange=e=>{
-  const p=rowPlan,cut=Number(e.target.value);
-  // Move the boundary without disturbing individual overrides elsewhere.
-  p.left.fill(p.left[cut>p.cut?0:p.left.length-1],Math.min(cut,p.cut),Math.max(cut,p.cut));
-  p.cut=cut;p.suggested=false;netPreviewRows();
+$('netMirror').onclick=()=>{
+  const N=NET();if(N.locked)return;
+  N.pick??={};for(const [id,q] of netSol.sol)if(q.two)N.pick[id]={...N.pick[id],p:q.two.p,q:q.two.q,left:!q.two.left};
+  N.side=N.side==='right'?'left':'right';netV.auto=true;netApply();fixClip();
 };
-$('rowSwap').onclick=()=>{rowPlan.left=rowPlan.left.map(x=>!x);netPreviewRows()};
-$('rowCancel').onclick=()=>$('rowLayout').close();
-$('rowLayout').onclose=()=>{if(!$('rowLayout').open)rowPlan=null};
-$('rowApply').onclick=()=>{
-  const N=NET();if(N.locked||!rowPlan)return;const {pts,cut,flip}=rowPlan;
-  keepVersion('Before placing rows');
-  N.flip=flip;N.rowStart=pts[cut].id;
-  $('rowLayout').close();netV.auto=true;netApply();fixClip();setModelView('top');
-};
-window.addEventListener('resize',()=>{if($('rowLayout').open)netPreviewRows()});
+$('netMany').onclick=()=>{netBoxing=!netBoxing;if(!netBoxing)netMany.clear();netRender()};
 
 // Station selection, Enter and the laser all follow the same walk through unmeasured spots.
 function netNextRow(sid,after){
@@ -3301,7 +3202,7 @@ function renderReferences(N,solution){
     });
     const side=document.createElement('select'),apply=document.createElement('button');
     side.add(new Option('Left of A → B','left'));side.add(new Option('Right of A → B','right'));
-    side.value=(N.side==='right')!==!!N.flip[n.id]?'right':'left';side.disabled=!!N.locked;
+    side.value=(q?q.y>0:N.side!=='right')?'left':'right';side.disabled=!!N.locked;
     const actions=div('row','');apply.className='btn sm';apply.textContent='Set station';apply.disabled=!!N.locked;actions.append(side,apply);
     const help=div('hint',!q?'Measure both station links and choose the side facing from A to B.':
       Math.abs(q.y)<solution.L*.1?'Close to the A–B line. A wider triangle helps separate the two possible sides.':
@@ -3314,7 +3215,7 @@ function renderReferences(N,solution){
       if(!(solution.L>0&&hA+hB>=solution.L&&Math.abs(hA-hB)<=solution.L)){
         help.textContent='These lengths and heights cannot form a station triangle. Check A–B, both links and Z.';return;
       }
-      n.z=z;N.flip[n.id]=side.value!==N.side;
+      n.z=z;(N.pick??={})[n.id]={p:'A',q:'B',left:side.value==='left',set:true};
       [a,b].forEach((value,i)=>{const e=refs[i];if(e)netSetEdge(e.a,e.b,value);else netSetEdge(i?'B':'A',n.id,value)});
       N.sel=n.id;netV.auto=true;netApply();fixClip();
     };
@@ -3324,13 +3225,13 @@ function renderReferences(N,solution){
 }
 function netRender(){
   if(!$('netChips'))return;
-  if($('rowLayout').open)$('rowLayout').close(); // a new laser reading invalidates the preview
   const N=NET();N.flip??={};netSol=netSolve();const sol=netSol;
   if(N!==repeatSurface||N.locked)repeatSurface=null;
   renderCalibration(N,sol);renderReferences(N,sol);
-  const rowPts=netRowPoints(sol),onLeft=rowPts.filter(n=>sol.sol.get(n.id).y>0).length;
-  $('netPlacement').hidden=rowPts.length<2;$('netMapRows').disabled=N.locked||rowPts.length<2;
-  $('netSideCount').textContent=onLeft+' left · '+(rowPts.length-onLeft)+' right of A–B';
+  if(N.locked)netBoxing=false;
+  netMany=new Set([...netMany].filter(id=>nodeById(id)?.kind==='point'));
+  $('netMany').setAttribute('aria-pressed',netBoxing);$('netMany').classList.toggle('primary',netBoxing);$('netMany').textContent=netBoxing?'Done':'Select several';
+  $('netMirror').disabled=N.locked||![...sol.sol.values()].some(q=>q.two);
   if(netLastCell?.net!==N)netLastCell=null;
   $('netUnit').textContent=S.unit;
   if(!nodeById(N.cur)||nodeById(N.cur).kind!=='station')N.cur='A';
@@ -3339,7 +3240,7 @@ function netRender(){
   for(const s of stationsOf()){const b=document.createElement('button');b.className='chip'+(N.cur===s.id?' on':'');b.style.borderColor=stCol(s.id);b.style.color=stCol(s.id);if(N.cur===s.id)b.style.background=stCol(s.id);b.textContent=s.label;b.title='Stand here: the next measurements are from '+s.label;
     netStationControl(b,s.id);ch.append(b)}
   const add=document.createElement('button');add.className='btn sm';add.textContent='+ Station';add.onclick=()=>{const used=new Set(N.nodes.flatMap(n=>[n.label,n.id])),l='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(x=>!used.has(x))||('S'+(stationsOf().length+1));N.nodes.push({id:l,kind:'station',label:l,z:0});N.cur=l;N.sel=l;netFocus={sid:l,rid:netNextRow(l)};netApply()};if(!N.locked)ch.append(add);
-  const L0=N.dists.find(e=>e.a==='A'&&e.b==='B');if(document.activeElement!==$('netL'))$('netL').value=L0?+L0.d.toFixed(3):'';$('netSide').value=N.side;
+  const L0=N.dists.find(e=>e.a==='A'&&e.b==='B');if(document.activeElement!==$('netL'))$('netL').value=L0?+L0.d.toFixed(3):'';
   $('netSel').innerHTML=S.nets.map((m,i)=>`<option value="${i}"${i===S.netCur?' selected':''}>${esc0(m.name)}</option>`).join('');if(document.activeElement!==$('netName'))$('netName').value=N.name;
   $('netDir').textContent=N.dir==='up'?'↑ walk from the bottom':'↓ walk from the top';$('netDir').title=N.dir==='up'?'Switch to measuring down from the top':'Switch to measuring up from the bottom';
   netMap(sol);netInspect(sol);netTable(sol);showNetPoint(N.sel);netDoFocus();showAim();
@@ -3379,8 +3280,9 @@ function netTable(sol){
     ni.onchange=()=>{rn();netApply()};ni.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ni.onchange=null;rn();netFocus={sid:N.cur,rid:n.id};netApply()}};
     if(N.locked){ni.readOnly=true;ni.onchange=ni.onkeydown=null}
     lab.append(ni);const sm=document.createElement('small');const lone=k<2&&!q;sm.className=lone?'need':'';sm.textContent=n.manual?'manual':lone?'needs 2nd':(N.cal?'measured':q&&isFinite(q.sig)?'±'+fmt(q.sig):'');
-    if(q&&q.y!==0){const side=document.createElement('span');side.className='spotSide';side.textContent=q.y>0?'L':'R';side.title=(q.y>0?'Left':'Right')+' looking from A to B';sm.prepend(side)}
     lab.append(sm);
+    if(undecided(n.id)){const b=document.createElement('button');b.className='spotMove';b.textContent='⇄';b.tabIndex=-1;b.title='Move to the other place that fits its distances';b.setAttribute('aria-label','Move spot '+n.label+' to its other place');
+      b.onmousedown=e=>e.preventDefault();b.onclick=e=>{e.stopPropagation();if(document.activeElement instanceof HTMLInputElement)document.activeElement.blur();N.sel=n.id;moveSpots([n.id])};sm.append(b)}
     const tc=tr.insertCell(),ti2=document.createElement('input');ti2.type='text';ti2.value=n.tag||'';ti2.placeholder='label';ti2.dataset.r=n.id;ti2.dataset.c='tag';ti2.enterKeyHint='next';ti2.className='tag';
     ti2.onchange=()=>{n.tag=ti2.value.trim();netApply()};ti2.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ti2.onchange=null;n.tag=ti2.value.trim();netFocus={sid:N.cur,rid:n.id};netApply()}};
     if(N.locked){ti2.readOnly=true;ti2.onchange=ti2.onkeydown=null}
@@ -3434,6 +3336,13 @@ function netTable(sol){
 }
 function netInspect(sol){
   const N=NET(),n=N.sel&&nodeById(N.sel),box=$('netInspect');
+  if(netMany.size||netBoxing){
+    const ids=[...netMany],can=ids.filter(canMove);box.innerHTML='<h4>Several spots</h4>';
+    box.append(div('hint',ids.length?ids.length+' selected: '+ids.map(id=>nodeById(id).label).join(', '):'Drag a box on the map, or click spots one by one.'));
+    if(ids.length){const row=div('row',''),b=document.createElement('button'),c=document.createElement('button');row.style.marginTop='6px';
+      b.className='btn sm primary';b.textContent='Move to their other places';b.disabled=!can.length;b.onclick=()=>moveSpots(can);
+      c.className='btn sm';c.textContent='Clear';c.onclick=()=>{netMany.clear();netRender()};row.append(b,c);box.append(row)}
+    return}
   if(!n){box.innerHTML='<h4>Selected</h4><span class="hint">Click a spot or a station on the map (or in the table or the 3D view) to name it, add its height or add more distances.</span>';return}
   const q=sol.sol.get(n.id),isSt=n.kind==='station';
   box.innerHTML='';const h=document.createElement('h4');h.innerHTML=(isSt?`Station <span style="color:${stCol(n.id)}">${esc0(n.label)}</span>`:`Spot ${esc0(n.label)}`)+(q?` <span class="hint" style="text-transform:none;letter-spacing:0">at ${fmt(q.x)}, ${fmt(q.y)} ${N.cal?'(calibrated)':'(±'+(isFinite(q.sig)?fmt(q.sig):'?')+' '+S.unit+')'}</span>`:' <span class="hint" style="text-transform:none;letter-spacing:0">not placed yet</span>');box.append(h);
@@ -3481,8 +3390,14 @@ function netInspect(sol){
   const di=document.createElement('input');di.type='number';di.step='any';di.placeholder='distance';di.style.width='90px';const ab=document.createElement('button');ab.className='btn sm primary';ab.textContent='Add';
   const go=()=>{const v=parseFloat(di.value);if(sel.value&&v>0){netSetEdge(sel.value,n.id,v);netApply()}};ab.onclick=go;di.onkeydown=e=>{if(e.key==='Enter')go()};addr.append(sel,di,ab);box.append(addr);
   const adv=netAdvice(n);if(adv){const p=document.createElement('p');p.style.cssText='margin:8px 0 0;font-size:12px;color:#92400e';p.textContent='Next: '+adv;box.append(p)}
-  if(q&&!isSt&&q.k<=2&&!edges.some(x=>x.e.turn!=null)){const fl=document.createElement('label');fl.className='chk';fl.style.cssText='display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;cursor:pointer';fl.innerHTML=`<input type="checkbox"${N.flip[n.id]?' checked':''}> It is on the other side of the line between its stations`;fl.querySelector('input').onchange=e=>{N.flip[n.id]=e.target.checked;netApply()};box.append(fl)}
-  if(n.id!=='A'&&n.id!=='B'){const d=document.createElement('button');d.className='btn sm';d.style.cssText='margin-top:8px;color:var(--danger)';d.textContent=isSt?'Remove this station':'Remove this spot';d.onclick=()=>{N.dists=N.dists.filter(e=>e.a!==n.id&&e.b!==n.id);N.nodes=N.nodes.filter(m=>m!==n);delete N.pids[n.id];N.sel=null;if(N.cur===n.id)N.cur='A';netApply()};box.append(d)}
+  if(canMove(n.id)){
+    const {by,against}=q.two,p=document.createElement('p'),b=document.createElement('button'),row=div('row','');p.className='hint';p.style.margin='8px 0 4px';
+    p.textContent=against?'You chose this place, but the other readings fit the other one better.':by==='you'?'You chose this place.':by==='angle'?'Its turning angle decided between two places.':by==='third'?'Its other readings decided between two places.':'Two places fit its distances. The other is the hollow dot on the map.';
+    b.className='btn sm';b.textContent='Move to the other place';b.onclick=()=>moveSpots([n.id]);row.append(b);
+    if(against){const c=document.createElement('button');c.className='btn sm';c.textContent='Let the readings decide';c.onclick=()=>{delete N.pick[n.id];netApply()};row.append(c)}
+    box.append(p,row);
+  }
+  if(n.id!=='A'&&n.id!=='B'){const d=document.createElement('button');d.className='btn sm';d.style.cssText='margin-top:8px;color:var(--danger)';d.textContent=isSt?'Remove this station':'Remove this spot';d.onclick=()=>{N.dists=N.dists.filter(e=>e.a!==n.id&&e.b!==n.id);N.nodes=N.nodes.filter(m=>m!==n);delete N.pids[n.id];delete N.pick?.[n.id];N.sel=null;if(N.cur===n.id)N.cur='A';netApply()};box.append(d)}
 }
 function netSelectPid(pid){NET();let N=null,id=null;S.nets.forEach((m,i)=>{const k=Object.keys(m.pids).find(k=>m.pids[k]===pid);if(k){N=m;id=k;S.netCur=i}});if(!N)return false;N.sel=id;showTab('net');netRender();return true}
 /* ---------- Bosch laser (GLM / PLR) over Web Bluetooth ----------
@@ -3783,9 +3698,8 @@ $('lzOff').onchange=()=>{LZ.off=parseFloat($('lzOff').value)||0;delete LZ.cal;lz
 $('lzKeep').onchange=()=>{LZ.keep=$('lzKeep').checked;lzSave();if(LZ.keep&&LZ.ok)lzLaserOn();else if(LZ.ok)lzLaserOff()};
 lzUI();
 $('netL').onchange=()=>{const v=parseFloat($('netL').value);netSetEdge('A','B',v>0?v:0);netApply()};
-$('netSide').onchange=()=>{if(NET().locked)return;NET().side=$('netSide').value;netApply()};
 $('netFit').onclick=()=>{netV.auto=true;netRender()};
-$('netSel').onchange=()=>{S.netCur=+$('netSel').value;const n=NET();if(n.family)(S.versions??={})[n.family]=n.gSurf;netV.auto=true;netFocus=netLastCell=null;commit();fixClip()};
+$('netSel').onchange=()=>{S.netCur=+$('netSel').value;const n=NET();if(n.family)(S.versions??={})[n.family]=n.gSurf;netV.auto=true;netMany.clear();netFocus=netLastCell=null;commit();fixClip()};
 $('netNew').onclick=()=>{NET();const n=netDef();n.name='Surface '+(S.nets.length+1);S.nets.push(n);S.netCur=S.nets.length-1;netV.auto=true;netFocus={sid:'A',rid:'draft'};netApply()};
 $('netName').onchange=()=>{const N=NET(),t=$('netName').value.trim();if(!t)return netRender();N.name=t;const g=G(N.gSurf),h=G(N.gSt);if(g)g.name=t;if(h)h.name=t+' stations';commit()};
 $('netRepeat').onchange=()=>{const N=NET();repeatSurface=$('netRepeat').checked?N:null;netStartColumn(N.cur)};
@@ -3799,10 +3713,24 @@ function deleteSurvey(N){
   tidyGroups();netV.auto=true;netLastCell=netFocus=null;commit();
 }
 (()=>{const svg=$('netMap');let drag=null;
-  svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:netV.cx,cy:netV.cy,moved:false};svg.setPointerCapture(e.pointerId)});
+  const at=e=>{const m=svg.getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return [p.x,p.y]};
+  svg.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:netV.cx,cy:netV.cy,moved:false,hit:e.target.closest?.('[data-n],[data-alt]')?.dataset,from:at(e),box:(netBoxing||e.shiftKey)&&!NET().locked};svg.setPointerCapture(e.pointerId)});
   svg.addEventListener('pointermove',e=>{if(!drag)return;const r=svg.getBoundingClientRect(),k=NET_W/r.width;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)drag.moved=true;
-    if(drag.moved){netV.auto=false;netV.cx=drag.cx-(e.clientX-drag.x)*k/netV.s;netV.cy=drag.cy+(e.clientY-drag.y)*k/netV.s;netMap(netSol)}});
-  svg.addEventListener('pointerup',e=>{const was=drag;drag=null;if(was&&!was.moved){const t=e.target.closest&&e.target.closest('[data-n]');NET().sel=t?t.dataset.n:null;netRender()}});
+    if(!drag.moved)return;
+    if(drag.box){let b=svg.querySelector('#netBox');if(!b){b=document.createElementNS('http://www.w3.org/2000/svg','rect');b.id='netBox';b.setAttribute('fill','rgba(37,99,235,.1)');b.setAttribute('stroke','#2563eb');svg.append(b)}
+      const [x,y]=at(e),[u,v]=drag.from;for(const [a,t] of [['x',Math.min(x,u)],['y',Math.min(y,v)],['width',Math.abs(x-u)],['height',Math.abs(y-v)]])b.setAttribute(a,t);return}
+    netV.auto=false;netV.cx=drag.cx-(e.clientX-drag.x)*k/netV.s;netV.cy=drag.cy+(e.clientY-drag.y)*k/netV.s;netMap(netSol)});
+  svg.addEventListener('pointercancel',()=>{drag=null;netMap(netSol)});
+  svg.addEventListener('pointerup',e=>{const was=drag;drag=null;if(!was)return;
+    if(was.box&&was.moved){const [x,y]=at(e),[u,v]=was.from;
+      for(const n of pointsOf()){const q=netSol.sol.get(n.id);if(!q)continue;const X=(q.x-netV.cx)*netV.s+NET_W/2,Y=NET_H/2-(q.y-netV.cy)*netV.s;
+        if(X>=Math.min(x,u)&&X<=Math.max(x,u)&&Y>=Math.min(y,v)&&Y<=Math.max(y,v))netMany.add(n.id)}
+      return netRender()}
+    if(was.moved)return;
+    if(was.hit?.alt)return moveSpots(netMany.size?[...netMany]:[was.hit.alt]);
+    const id=was.hit?.n;
+    if(was.box){if(id&&nodeById(id).kind==='point'){if(!netMany.delete(id))netMany.add(id);netRender()}return}
+    netMany.clear();NET().sel=id??null;netRender()});
   svg.addEventListener('wheel',e=>{e.preventDefault();const r=svg.getBoundingClientRect(),k=NET_W/r.width,px=(e.clientX-r.left)*k,py=(e.clientY-r.top)*k,f=e.deltaY<0?1.15:1/1.15;
     const wx=(px-NET_W/2)/netV.s+netV.cx,wy=-(py-NET_H/2)/netV.s+netV.cy;netV.auto=false;netV.s*=f;netV.cx=wx-(px-NET_W/2)/netV.s;netV.cy=wy+(py-NET_H/2)/netV.s;netMap(netSol)},{passive:false});
 })();

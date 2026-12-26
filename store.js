@@ -35,7 +35,7 @@ export function cleanProject(input) {
   if (o.groups != null && !Array.isArray(o.groups)) throw Error('The project file is damaged: its groups cannot be read.');
   if (o.nets != null) {
     if (!Array.isArray(o.nets) || o.nets.some(n => !Array.isArray(n?.nodes) || !Array.isArray(n?.dists))) throw Error('The project file is damaged: its station readings cannot be read.');
-    for (const n of o.nets) { n.pids ??= {}; n.flip ??= {}; }
+    for (const n of o.nets) { n.pids ??= {}; n.flip ??= {}; n.pick ??= {}; }
   }
   if (o.scans != null) {
     if (!Array.isArray(o.scans) || o.scans.some(m => typeof m?.id !== 'string' || !m.pose)) throw Error('The project file is damaged: its scan list cannot be read.');

@@ -160,7 +160,7 @@ const DIAL=Math.PI/180;
 /* The solver. Every reading is a slant distance unless it is marked flat (already horizontal); with the two heights it becomes a flat distance. A point without a height is
    assumed to be level with the laser, unless a reading carries the laser's tilt. A reading can also carry a turning angle (clockwise from
    the direction to B, or to A when standing elsewhere): it places a spot from one station and settles which side it is on. A = (0,0), B = (L,0). Other nodes are placed from two placed nodes (two circles meet in two spots:
-   the surface side, or a third reading, decides), then all positions are refined together by least squares. */
+   the user's own choice for that node decides, else a turning angle, a third reading, or where it was before), then all positions are refined together by least squares. */
 export function solveNetwork(N,sd){
   const nodes=N.nodes.map(n=>{const t=n.kind==='point'&&n.z==null?tiltHeight(N,n.id):null;return t?{...n,z:t.z}:n}),by=new Map(nodes.map(n=>[n.id,n]));
   const hlen=e=>{const a=by.get(e.a),b=by.get(e.b);if(!a||!b||a===b)return null;if(e.flat)return e.d>0?e.d:null;const za=a.z!=null?a.z:(b.z!=null?b.z:0),zb=b.z!=null?b.z:za,v=e.d*e.d-(zb-za)**2;return v>0?Math.sqrt(v):null};
@@ -172,7 +172,11 @@ export function solveNetwork(N,sd){
   sol.set('A',{x:0,y:0,fixed:true});sol.set('B',{x:L,y:0,fixed:true});
   const circ=(p,r1,q,r2)=>{const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d<1e-9)return null;const a=(r1*r1-r2*r2+d*d)/(2*d);let h2=r1*r1-a*a;
     if(h2<0){if(-h2<4*sd*Math.max(r1,r2)+sd*sd)h2=0;else return null}const h=Math.sqrt(h2),mx=p.x+a*dx/d,my=p.y+a*dy/d;return [[mx-h*dy/d,my+h*dx/d],[mx+h*dy/d,my-h*dx/d]]};
-  const idx=id=>nodes.findIndex(n=>n.id===id),left=N.side!=='right';
+  const idx=id=>nodes.findIndex(n=>n.id===id);
+  // The position remembered for this node alone: which side of the line between two named stations. It still works when another pair is used.
+  const chosen=(n,cand)=>{const m=N.pick?.[n.id],p=m&&sol.get(m.p),q=m&&sol.get(m.q);if(p&&q){
+      const on=cand.map(c=>(q.x-p.x)*(c[1]-p.y)-(q.y-p.y)*(c[0]-p.x)>0===m.left);if(on[0]!==on[1])return Number(on[1])}
+    return null};
   const aimed=c=>{const p=sol.get(c.o),q=sol.get(c.o==='A'?'B':'A');if(c.turn==null||!q)return null;const t=Math.atan2(q.y-p.y,q.x-p.x)-c.turn*Math.PI/180;return [p.x+c.h*Math.cos(t),p.y+c.h*Math.sin(t)]};
   // Locate reference stations before their targets, even when C was added later.
   const ordered=[...nodes.filter(n=>n.kind==='station'),...nodes.filter(n=>n.kind!=='station')];
@@ -188,13 +192,19 @@ export function solveNetwork(N,sd){
         let a=cs[i],b=cs[j];if(idx(a.o)>idx(b.o))[a,b]=[b,a];
         const p=sol.get(a.o),q=sol.get(b.o),base=Math.hypot(p.x-q.x,p.y-q.y);
         if(base<1e-9||base<=(best?.base||0))continue;
-        const cand=circ(p,a.h,q,b.h);if(cand)best={cand,base};
+        const cand=circ(p,a.h,q,b.h);if(cand)best={cand,base,p:a.o,q:b.o};
       }
-      let xy;
+      let xy,two;
       if(best){
         const {cand}=best;
         const rs=cand.map(c=>cs.reduce((t,k)=>{const q=sol.get(k.o);return t+(Math.hypot(c[0]-q.x,c[1]-q.y)-k.h)**2},0));
-        const pick=dial?Number(Math.hypot(cand[1][0]-dial[0],cand[1][1]-dial[1])<Math.hypot(cand[0][0]-dial[0],cand[0][1]-dial[1])):cs.length>=3&&Math.abs(rs[0]-rs[1])>4*sd*sd?Number(rs[1]<rs[0]):Number(left===!!N.flip?.[n.id]);
+        const kept=chosen(n,cand),mine=N.pick?.[n.id]?.set?kept:null;
+        const angle=dial?Number(Math.hypot(cand[1][0]-dial[0],cand[1][1]-dial[1])<Math.hypot(cand[0][0]-dial[0],cand[0][1]-dial[1])):null;
+        const third=cs.length>=3&&Math.abs(rs[0]-rs[1])>4*sd*sd?Number(rs[1]<rs[0]):null;
+        const pick=mine??angle??third??kept??Number((N.side!=='right')===!!N.flip?.[n.id]);
+        // both places that fit the two readings, and what decided between them
+        if(Math.hypot(cand[0][0]-cand[1][0],cand[0][1]-cand[1][1])>4*sd)two={p:best.p,q:best.q,left:pick===0,alt:cand[1-pick],
+          by:mine!=null?'you':angle!=null?'angle':third!=null?'third':null,against:mine!=null&&(angle??third??mine)!==mine};
         xy=cand[pick];
       }else if(cs.length>=3){
         // No pair crosses. Subtract squared ranges from the first to give
@@ -207,7 +217,7 @@ export function solveNetwork(N,sd){
         const det=xx*yy-xySum**2;if(det<=1e-10*(xx+yy)**2)continue;
         xy=[p.x+(yy*xr-xySum*yr)/det,p.y+(xx*yr-xySum*xr)/det];
       }else continue;
-      sol.set(n.id,{x:xy[0],y:xy[1]});changed=true}}
+      sol.set(n.id,{x:xy[0],y:xy[1],...(two&&{two})});changed=true}}
   for(const n of nodes){if(sol.has(n.id))continue;const cs=cons.get(n.id).filter(c=>sol.has(c.o));if(cs.length===1)out.rings.push({id:n.id,c:sol.get(cs[0].o),r:cs[0].h,from:cs[0].o})}
   const free=nodes.filter(n=>sol.has(n.id)&&!sol.get(n.id).fixed);
   for(let it=0;it<80;it++){let mv=0;
@@ -250,4 +260,22 @@ export function nextStationRow(network,station,after,repeat=false) {
   const start=after==null?0:rows.findIndex(n=>n.id===after)+1;
   for(let i=start;i<rows.length;i++)if(repeat||!filled.has(rows[i].id))return rows[i].id;
   return 'draft';
+}
+// Remember where every node is now, so that changing one never moves another. A new spot takes the position nearest its neighbour in the
+// list: a walk along a wall or a row stays together, whichever way the stations lie.
+export function keepPlaces(N,sol){
+  N.pick??={};
+  const spots=N.nodes.filter(n=>n.kind==='point'),at=new Map(spots.filter(n=>N.pids[n.id]&&sol.has(n.id)).map(n=>[n.id,sol.get(n.id)]));
+  for(const n of N.nodes){
+    const q=sol.get(n.id),two=q?.two;if(!q)continue;
+    let left=two?.left,here=q;
+    if(two&&!two.by&&n.kind==='point'&&!N.pids[n.id]&&!N.pick[n.id]&&!N.flip?.[n.id]){
+      const i=spots.indexOf(n);let near=null,gap=Infinity;
+      spots.forEach((m,j)=>{if(at.has(m.id)&&Math.abs(i-j)<gap){gap=Math.abs(i-j);near=at.get(m.id)}});
+      const alt={x:two.alt[0],y:two.alt[1]};
+      if(near&&Math.hypot(alt.x-near.x,alt.y-near.y)<Math.hypot(q.x-near.x,q.y-near.y)){left=!left;here=alt}
+    }
+    if(n.kind==='point')at.set(n.id,here);
+    if(two)N.pick[n.id]={p:two.p,q:two.q,left,...(N.pick[n.id]?.set&&two.by==='you'&&{set:true})};
+  }
 }
