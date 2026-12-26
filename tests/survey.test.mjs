@@ -203,3 +203,16 @@ test('your choice wins over a third reading and an angle, and says when they dis
   const p=solveNetwork(N,3).sol.get('1');near(p.y,-2400,1e-3);assert.equal(p.two.by,'you');assert.ok(p.two.against);
   delete N.pick[1];near(solveNetwork(N,3).sol.get('1').y,2400,1e-3);
 });
+
+test('stations can be tied to any others: D sees only B and C, and E only D and shared spots',()=>{
+  const at={A:[0,0,0],B:[8000,0,200],C:[7000,5000,-100],D:[13000,4000,300],E:[18000,7500,0],1:[12000,8000,100],2:[15000,8500,0],3:[14500,2000,0]};
+  const N={name:'n',pids:{},pick:{},flip:{},side:'left',nodes:[...'ABEDC123'].map(id=>({id,label:id,kind:/\d/.test(id)?'point':'station',z:at[id][2]})),
+    dists:['AB','AC','BC','BD','CD','DE','C1','D1','B1','C2','D2','B2','E1','E2','E3','D3','B3'].map(([a,b])=>({a,b,d:Math.hypot(...at[a].map((v,i)=>v-at[b][i]))}))};
+  let s=solveNetwork(N,3);
+  // choose the hollow dot where the true place is there, as a user would
+  for(const id of 'CD123E'){const q=s.sol.get(id),far=(x,y)=>Math.hypot(x-at[id][0],y-at[id][1]);
+    if(q.two&&far(...q.two.alt)<far(q.x,q.y)-1){N.pick[id]={p:q.two.p,q:q.two.q,left:!q.two.left,set:true};s=solveNetwork(N,3)}}
+  for(const id of Object.keys(at)){near(s.sol.get(id).x,at[id][0],.5);near(s.sol.get(id).y,at[id][1],.5)}
+  assert.equal(s.res.size,0);
+  N.dists.find(e=>e.a==='C'&&e.b==='D').d+=400;assert.ok(solveNetwork(N,3).res.size>0);
+});

@@ -3184,41 +3184,44 @@ function netStationControl(el,sid){
   };
 }
 function renderReferences(N,solution){
-  const box=$('netReferences');box.replaceChildren();
-  const extra=stationsOf().filter(n=>n.id!=='A'&&n.id!=='B');
+  const box=$('netReferences'),open=new Set([...box.querySelectorAll('details[open]')].map(d=>d.dataset.id));box.replaceChildren();
+  const sts=stationsOf(),extra=sts.filter(n=>n.id!=='A'&&n.id!=='B');
   for(const n of extra){
-    const panel=document.createElement('details'),head=document.createElement('summary');
-    const q=solution.sol.get(n.id),refs=['A','B'].map(id=>N.dists.find(e=>e.a===id&&e.b===n.id||e.a===n.id&&e.b===id));
-    head.textContent='Station '+n.label+' · '+(!q?'set position':refs.every(Boolean)?'check setup':'estimated from spots');
-    panel.append(head);panel.open=!q&&N.cur===n.id;
-    const row=div('row','');
-    const fields=[...refs.map(e=>e?.d),n.z].map((v,i)=>{
+    const panel=document.createElement('details'),head=document.createElement('summary'),q=solution.sol.get(n.id);
+    // A link to any other station counts, not only to A and B: they may not see each other.
+    const links=sts.filter(m=>m!==n).map(m=>{const i=N.dists.findIndex(e=>e.a===m.id&&e.b===n.id||e.a===n.id&&e.b===m.id);return {m,i,e:N.dists[i]}}),known=links.filter(l=>l.e);
+    head.textContent='Station '+n.label+' · '+(!q?'set position':known.length>1?'tied to '+known.map(l=>l.m.label).join(', '):'estimated from spots');
+    panel.dataset.id=n.id;panel.append(head);panel.open=open.has(n.id)||!q&&N.cur===n.id;
+    const row=div('row',''),field=(name,value)=>{
       const label=document.createElement('label'),input=document.createElement('input');
-      input.type='number';input.step='any';input.value=v??'';input.disabled=!!N.locked;
-      const name=i===2?'Height Z':nodeById(i?'B':'A').label+'–'+n.label;
-      input.setAttribute('aria-label',name);
-      label.className='field';label.append(div('hint',name),input);row.append(label);
-      return input;
-    });
-    const side=document.createElement('select'),apply=document.createElement('button');
-    side.add(new Option('Left of A → B','left'));side.add(new Option('Right of A → B','right'));
-    side.value=(q?q.y>0:N.side!=='right')?'left':'right';side.disabled=!!N.locked;
-    const actions=div('row','');apply.className='btn sm';apply.textContent='Set station';apply.disabled=!!N.locked;actions.append(side,apply);
-    const help=div('hint',!q?'Measure both station links and choose the side facing from A to B.':
-      Math.abs(q.y)<solution.L*.1?'Close to the A–B line. A wider triangle helps separate the two possible sides.':
-      'Solved at X '+calNum(q.x)+' · Y '+calNum(q.y)+' · Z '+calNum(q.z)+' '+S.unit);
+      input.type='number';input.step='any';input.value=value??'';input.disabled=!!N.locked;input.setAttribute('aria-label',name);
+      label.className='field';label.append(div('hint',name),input);row.append(label);return input;
+    };
+    row.style.flexWrap='wrap';
+    for(const l of links){
+      l.name=[l.m,n].sort((a,b)=>sts.indexOf(a)-sts.indexOf(b)).map(t=>t.label).join('–');l.input=field(l.name,l.e?.d);l.was=l.input.value;
+      const p=solution.sol.get(l.m.id);if(!l.e&&q&&p)l.input.placeholder='≈ '+fmt(Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z));
+    }
+    const height=field('Height Z',n.z);
+    const apply=document.createElement('button'),actions=div('row','');apply.className='btn sm';apply.textContent='Set station';apply.disabled=!!N.locked;actions.append(apply);
+    const off=known.filter(l=>solution.res.has(l.i)).map(l=>l.name+' is '+calNum(Math.abs(solution.res.get(l.i)))+' '+S.unit+' off');
+    const placed=known.filter(l=>solution.sol.has(l.m.id)).length;
+    const help=div('hint',off.length?off.join(', ')+'. Check these distances and the heights.':
+      q?'Placed at X '+calNum(q.x)+' · Y '+calNum(q.y)+' · Z '+calNum(q.z)+' '+S.unit+'. '+(undecided(n.id)?'On the wrong side? Click it on the map, then its hollow dot. ':'')+(known.length<links.length?'Grey distances are worked out, not measured.':''):
+      placed>1?'These distances and heights cannot form a triangle. Check them.':
+      'Measure the distance to any two stations that are placed already. Leave the ones it cannot see empty.');
+    if(off.length||!q&&placed>1)help.style.color='var(--danger)';
     apply.onclick=()=>{
       if(NET()!==N||N.locked)return;
-      const [a,b,z]=fields.map(el=>el.valueAsNumber);
-      if(!(a>0&&b>0&&Number.isFinite(z))){help.textContent='Enter two positive distances and a station height.';return}
-      const hA=Math.sqrt(a*a-(z-nodeById('A').z)**2),hB=Math.sqrt(b*b-(z-nodeById('B').z)**2);
-      if(!(solution.L>0&&hA+hB>=solution.L&&Math.abs(hA-hB)<=solution.L)){
-        help.textContent='These lengths and heights cannot form a station triangle. Check A–B, both links and Z.';return;
+      const fields=[...links.map(l=>l.input),height];
+      if(fields.some(el=>!el.validity.valid)||links.some(l=>l.input.value!==''&&!(l.input.valueAsNumber>0))||!Number.isFinite(height.valueAsNumber)){
+        help.style.color='var(--danger)';help.textContent='Enter positive distances and a station height.';return;
       }
-      n.z=z;(N.pick??={})[n.id]={p:'A',q:'B',left:side.value==='left',set:true};
-      [a,b].forEach((value,i)=>{const e=refs[i];if(e)netSetEdge(e.a,e.b,value);else netSetEdge(i?'B':'A',n.id,value)});
+      n.z=height.valueAsNumber;
+      for(const l of links)if(l.input.value!==l.was)netSetEdge(l.e?.a??l.m.id,l.e?.b??n.id,l.input.value===''?0:l.input.valueAsNumber);
       N.sel=n.id;netV.auto=true;netApply();fixClip();
     };
+    row.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply.click()}};
     panel.append(row,actions,help);box.append(panel);
   }
   if(extra.length||N.cal)box.append(div('hint','Δ is model minus measured in '+S.unit+'. Red means check the readings and setup. The largest error alone cannot identify a bad shot.'));
